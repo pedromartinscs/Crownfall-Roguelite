@@ -1,0 +1,9 @@
+{
+  "name": "Crownfall.Runtime",
+  "rootNamespace": "Crownfall",
+  "references": [
+    "Unity.ugui",
+    "Unity.InputSystem"
+  ],
+  "autoReferenced": true
+}

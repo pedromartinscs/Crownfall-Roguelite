@@ -1,0 +1,13 @@
+{
+  "name": "Crownfall.Editor",
+  "rootNamespace": "Crownfall.Editor",
+  "references": [
+    "Crownfall.Runtime",
+    "Unity.ugui",
+    "Unity.2D.Sprite.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}
