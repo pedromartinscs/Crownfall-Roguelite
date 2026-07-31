@@ -116,3 +116,13 @@ InitTestScene*.unity*
 # Keep our installation instructions inside the excluded directory.
 !/Assets/ThirdParty/PixelFrog/TinySwords/README.md
 !/Assets/ThirdParty/PixelFrog/TinySwords/README.md.meta
+
+# Crownfall's Tiny Swords installer recreates this directory from local artwork.
+# Ignore both generated assets and Unity metadata so fresh-clone GUIDs never leak
+# into versioned files.
+/Assets/Crownfall/Generated/
+/Assets/Crownfall/Generated.meta
+
+# Unity creates this default scene-template preference file when the generated
+# showcase scene is built; Crownfall does not use it as project configuration.
+/ProjectSettings/SceneTemplateSettings.json
