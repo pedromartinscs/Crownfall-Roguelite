@@ -9,7 +9,7 @@ Current milestone: deterministic installer pipeline complete and validated on 20
 - [x] Installer and generated showcase implemented.
 - [x] Batch entry point and Edit Mode tests implemented.
 - [x] Compile, test, delete/reinstall, absent-pack, and repository-safety validation completed.
-- [ ] Successful local milestone commits created (record hashes below after commit).
+- [x] Successful local milestone commits created.
 
 ## Validation record
 
@@ -22,5 +22,10 @@ Current milestone: deterministic installer pipeline complete and validated on 20
 - Safety audit: no Generated asset and no third-party file other than the permitted README pair is tracked; generated and source artwork paths are ignored; no unexpected versioned binaries or local source GUID references were found.
 
 Generated showcase: `Assets/Crownfall/Generated/Scenes/TinySwordsShowcase.unity` (ignored and reproducible).
+
+## Local milestones
+
+- `79ca292` — `docs: audit Tiny Swords asset pipeline`
+- `91bea91` — `feat: add deterministic Tiny Swords installer`
 
 Update this document after every validated milestone. It must describe observed results, not intended results.
