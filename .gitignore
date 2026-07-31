@@ -104,3 +104,15 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# ------------------------------------------------------------
+# Third-party assets
+# ------------------------------------------------------------
+
+# Tiny Swords by Pixel Frog is downloaded separately.
+# Its source artwork must not be redistributed through this repository.
+/Assets/ThirdParty/PixelFrog/TinySwords/**
+
+# Keep our installation instructions inside the excluded directory.
+!/Assets/ThirdParty/PixelFrog/TinySwords/README.md
+!/Assets/ThirdParty/PixelFrog/TinySwords/README.md.meta
