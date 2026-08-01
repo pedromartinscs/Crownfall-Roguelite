@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -93,12 +94,149 @@ namespace Crownfall.Tests
         }
 
         [UnityTest]
+        public IEnumerator ArcherMonkAndLancerRetreat_StayInsideAndSlideAlongBoundary()
+        {
+            GameBootstrap.Instance.StartNewRun(51001);
+            GameBootstrap.Instance.Player.SetInvulnerable(20f);
+            yield return WaitUntil(() => ReadyToDefeatWave(1), 4f, "Wave 1 did not spawn.");
+            foreach (EnemyArchetype archetype in new[] { EnemyArchetype.Archer, EnemyArchetype.Monk, EnemyArchetype.Lancer })
+            {
+                int beforeCount = GameBootstrap.Instance.CurrentEncounter.Enemies.Count;
+                GameBootstrap.Instance.DebugSpawnEnemy(archetype);
+                yield return WaitUntil(() => GameBootstrap.Instance.CurrentEncounter.Enemies.Count > beforeCount, 2f,
+                    archetype + " was not created.");
+                EnemyController enemy = GameBootstrap.Instance.CurrentEncounter.Enemies.Last();
+                ArenaRuntime arena = GameBootstrap.Instance.CurrentArena;
+                float laneY = archetype == EnemyArchetype.Archer ? -2f : archetype == EnemyArchetype.Monk ? 0f : 2f;
+                Vector2 edge = arena.ConstrainActorPosition(new Vector2(arena.WorldBounds.max.x + 5f, laneY), 0.32f);
+                enemy.GetComponent<Rigidbody2D>().position = edge;
+                GameBootstrap.Instance.Player.GetComponent<Rigidbody2D>().position = edge + (Vector2.left * 0.9f);
+                SetPrivateField(enemy, "attackReadyAt", float.MaxValue);
+                SetPrivateField(enemy, "nextDecisionAt", 0f);
+                float initialY = edge.y;
+                yield return new WaitForSeconds(0.8f);
+                Assert.That(arena.IsActorSafelyInside(enemy.Position, 0.32f), Is.True, archetype + " escaped while retreating.");
+                Assert.That(Mathf.Abs(enemy.Position.y - initialY), Is.GreaterThan(0.05f),
+                    archetype + " did not reposition tangentially at the boundary.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EnemyKnockbackLancerChargeAndBossCharge_CannotEscapeArena()
+        {
+            GameBootstrap.Instance.StartNewRun(51002);
+            GameBootstrap.Instance.Player.SetInvulnerable(20f);
+            yield return WaitUntil(() => ReadyToDefeatWave(1), 4f, "Wave 1 did not spawn.");
+            ArenaRuntime arena = GameBootstrap.Instance.CurrentArena;
+
+            EnemyController knockbackTarget = GameBootstrap.Instance.CurrentEncounter.Enemies[0];
+            Vector2 edge = arena.ConstrainActorPosition(new Vector2(arena.WorldBounds.max.x + 5f, -2f), 0.32f);
+            knockbackTarget.GetComponent<Rigidbody2D>().position = edge;
+            knockbackTarget.ReceiveHit(new CombatHit(1f, 80f, edge + Vector2.left, true));
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(arena.IsActorSafelyInside(knockbackTarget.Position, 0.32f), Is.True);
+
+            int beforeLancer = GameBootstrap.Instance.CurrentEncounter.Enemies.Count;
+            GameBootstrap.Instance.DebugSpawnEnemy(EnemyArchetype.Lancer);
+            yield return WaitUntil(() => GameBootstrap.Instance.CurrentEncounter.Enemies.Count > beforeLancer, 2f,
+                "Lancer was not created.");
+            EnemyController lancer = GameBootstrap.Instance.CurrentEncounter.Enemies.Last();
+            Vector2 lancerStart = edge + (Vector2.left * 1.2f);
+            lancer.GetComponent<Rigidbody2D>().position = lancerStart;
+            GameBootstrap.Instance.Player.GetComponent<Rigidbody2D>().position = edge;
+            lancer.StartCoroutine(InvokePrivateRoutine(lancer, "LancerCharge"));
+            yield return new WaitForSeconds(1.55f);
+            Assert.That(arena.IsActorSafelyInside(lancer.Position, 0.32f), Is.True);
+
+            int beforeBoss = GameBootstrap.Instance.CurrentEncounter.Enemies.Count;
+            GameBootstrap.Instance.DebugSpawnEnemy(EnemyArchetype.Usurper);
+            yield return WaitUntil(() => GameBootstrap.Instance.CurrentEncounter.Enemies.Count > beforeBoss, 2f,
+                "Usurper was not created.");
+            EnemyController boss = GameBootstrap.Instance.CurrentEncounter.Enemies.Last();
+            float bossRadius = 0.48f * 1.22f;
+            Vector2 bossEdge = arena.ConstrainActorPosition(new Vector2(arena.WorldBounds.max.x + 5f, 2f), bossRadius);
+            boss.GetComponent<Rigidbody2D>().position = bossEdge + (Vector2.left * 1.4f);
+            GameBootstrap.Instance.Player.GetComponent<Rigidbody2D>().position = bossEdge;
+            boss.StartCoroutine(InvokePrivateRoutine(boss, "BossCharge"));
+            yield return new WaitForSeconds(1.65f);
+            Assert.That(arena.IsActorSafelyInside(boss.Position, bossRadius), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerMovementDashKnockbackAndRecovery_CannotLeaveArena()
+        {
+            GameBootstrap.Instance.StartNewRun(51003);
+            GameBootstrap.Instance.Player.SetInvulnerable(20f);
+            yield return WaitUntil(() => ReadyToDefeatWave(1), 4f, "Wave 1 did not spawn.");
+            PlayerController player = GameBootstrap.Instance.Player;
+            ArenaRuntime arena = GameBootstrap.Instance.CurrentArena;
+            Rigidbody2D body = player.GetComponent<Rigidbody2D>();
+            Vector2 edge = arena.ConstrainActorPosition(new Vector2(arena.WorldBounds.max.x + 5f, 0f), 0.34f);
+
+            body.position = edge;
+            InvokePrivate(player, "MoveConstrained", edge + (Vector2.right * 20f));
+            yield return new WaitForFixedUpdate();
+            Assert.That(arena.IsActorSafelyInside(player.Position, 0.34f), Is.True, "Normal player movement escaped.");
+
+            body.position = edge;
+            SetPrivateField(player, "movement", Vector2.zero);
+            SetPrivateField(player, "aim", Vector2.right);
+            player.StartCoroutine(InvokePrivateRoutine(player, "Dash"));
+            yield return new WaitForSeconds(0.35f);
+            Assert.That(arena.IsActorSafelyInside(player.Position, 0.34f), Is.True, "Player dash escaped.");
+
+            body.position = edge;
+            player.StartCoroutine(InvokePrivateRoutine(player, "Knockback", edge + Vector2.left, 80f));
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(arena.IsActorSafelyInside(player.Position, 0.34f), Is.True, "Player knockback escaped.");
+
+            body.position = new Vector2(500f, 500f);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.That(arena.IsActorSafelyInside(player.Position, 0.34f), Is.True, "Outside player was not recovered.");
+            Assert.That(arena.IsWalkablePosition(player.Position), Is.True, "Player recovery was not walkable.");
+        }
+
+        [UnityTest]
+        public IEnumerator InterWaveFlow_FullyHealsWavesOneThroughFourBeforeBoonButNotWaveFive()
+        {
+            GameBootstrap.Instance.StartNewRun(51004);
+            for (int wave = 1; wave <= GauntletPlan.WaveCount; wave++)
+            {
+                yield return WaitUntil(() => ReadyToDefeatWave(wave), 5f, $"Wave {wave} did not spawn.");
+                PlayerController player = GameBootstrap.Instance.Player;
+                DamageResolution damage = player.ReceiveHit(new CombatHit(9f, 0f, player.Position + Vector2.left, true));
+                Assert.That(damage.Outcome, Is.EqualTo(DamageOutcome.Damaged));
+                Assert.That(player.Health, Is.LessThan(player.MaxHealth));
+                foreach (EnemyController target in GameBootstrap.Instance.CurrentEncounter.Enemies.Where(value => value != null).ToArray())
+                {
+                    target.ReceiveHit(new CombatHit(100000f, 0f, player.Position, true));
+                }
+
+                if (wave < GauntletPlan.WaveCount)
+                {
+                    yield return WaitUntil(() => GameBootstrap.Instance.State == GameState.UpgradeSelection, 5f,
+                        $"Wave {wave} did not present its boon.");
+                    Assert.That(player.Health, Is.EqualTo(player.MaxHealth).Within(0.001f));
+                    Assert.That(GameBootstrap.Instance.UI.ActiveScreenName, Is.EqualTo("Upgrade"));
+                    GameBootstrap.Instance.SelectUpgrade(GameBootstrap.Instance.CurrentUpgradeOffers[0].Id);
+                    yield return WaitUntil(() => GameBootstrap.Instance.CurrentEncounter.CurrentWave == wave + 1, 5f,
+                        $"Wave {wave + 1} did not start.");
+                }
+            }
+            yield return WaitUntil(() => GameBootstrap.Instance.State == GameState.Results, 6f, "Boss death did not reach results.");
+            Assert.That(GameBootstrap.Instance.Player.Health, Is.LessThan(GameBootstrap.Instance.Player.MaxHealth),
+                "Wave 5 incorrectly performed an inter-wave heal.");
+        }
+
+        [UnityTest]
         public IEnumerator NaturalFiveWaveRun_ReachesVictoryWithoutForceComplete()
         {
             int completedBefore = GameBootstrap.Instance.SaveData.runsCompleted;
             GameBootstrap.Instance.StartNewRun(24680);
             GameBootstrap.Instance.Player.SetInvulnerable(90f);
 
+            UpgradeId firstSelected = default;
             for (int wave = 1; wave <= GauntletPlan.WaveCount; wave++)
             {
                 yield return WaitUntil(() => ReadyToDefeatWave(wave), 5f, $"Wave {wave} did not finish its real spawn sequence.");
@@ -115,9 +253,29 @@ namespace Crownfall.Tests
                     yield return WaitUntil(() => GameBootstrap.Instance.State == GameState.UpgradeSelection, 5f,
                         $"Wave {wave} did not reach its boon selection.");
                     Assert.That(GameBootstrap.Instance.State, Is.Not.EqualTo(GameState.RouteChoice));
-                    UpgradeDefinition boon = UpgradeCatalog.All.First(value =>
-                        GameBootstrap.Instance.PlayerBuild.GetRank(value.Id) < value.MaximumRank);
+                    Assert.That(GameBootstrap.Instance.CurrentUpgradeOffers.Count, Is.EqualTo(3));
+                    UpgradeDefinition boon;
+                    if (wave == 1)
+                    {
+                        boon = GameBootstrap.Instance.CurrentUpgradeOffers.First(value => value.MaximumRank == 2);
+                        firstSelected = boon.Id;
+                        Assert.That(GameBootstrap.Instance.CurrentUpgradeOffers.All(value =>
+                            GameBootstrap.Instance.PlayerBuild.GetRank(value.Id) == 0), Is.True);
+                    }
+                    else if (wave == 2)
+                    {
+                        Assert.That(GameBootstrap.Instance.CurrentUpgradeOffers.Any(value => value.Id == firstSelected), Is.True);
+                        boon = GameBootstrap.Instance.CurrentUpgradeOffers.First(value => value.Id == firstSelected);
+                    }
+                    else
+                    {
+                        boon = GameBootstrap.Instance.CurrentUpgradeOffers[0];
+                    }
                     GameBootstrap.Instance.SelectUpgrade(boon.Id);
+                    int pointsAfterSelection = GameBootstrap.Instance.BoonProgression.PointsSpent;
+                    GameBootstrap.Instance.SelectUpgrade(boon.Id);
+                    Assert.That(GameBootstrap.Instance.BoonProgression.PointsSpent, Is.EqualTo(pointsAfterSelection),
+                        "A stale boon screen accepted the same card twice.");
                     yield return WaitUntil(() => GameBootstrap.Instance.CurrentEncounter.CurrentWave == wave + 1, 5f,
                         $"Wave {wave + 1} did not start after selecting a boon.");
                 }
@@ -128,7 +286,30 @@ namespace Crownfall.Tests
             Assert.That(GameBootstrap.Instance.SaveData.runsCompleted, Is.EqualTo(completedBefore + 1));
             Assert.That(GameBootstrap.Instance.CurrentEncounter.CompletionCommitted, Is.True);
             Assert.That(GameBootstrap.Instance.CurrentEncounter.Enemies, Is.Empty);
+            Assert.That(GameBootstrap.Instance.BoonProgression.PointsSpent, Is.EqualTo(4));
+            Assert.That(GameBootstrap.Instance.PlayerBuild.GetRank(firstSelected), Is.EqualTo(2));
             Assert.That(UnityEngine.Object.FindObjectsByType<Text>().Any(value => value.text == "VIEW SOURCE ON GITHUB"), Is.True);
+        }
+
+        private static IEnumerator InvokePrivateRoutine(object target, string methodName, params object[] arguments)
+        {
+            MethodInfo method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, methodName);
+            return (IEnumerator)method.Invoke(target, arguments);
+        }
+
+        private static void InvokePrivate(object target, string methodName, params object[] arguments)
+        {
+            MethodInfo method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, methodName);
+            method.Invoke(target, arguments);
+        }
+
+        private static void SetPrivateField(object target, string fieldName, object value)
+        {
+            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, fieldName);
+            field.SetValue(target, value);
         }
 
         private static bool ReadyToDefeatWave(int wave)

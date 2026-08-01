@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Crownfall.Editor;
@@ -88,6 +89,42 @@ namespace Crownfall.Tests
         }
 
         [Test]
+        public void ArenaContainment_AlwaysReturnsPointInsideSafeBoundsAndRespectsRadius()
+        {
+            ArenaRuntime arena = CreateArenaRuntime(410);
+            try
+            {
+                Vector2 small = arena.ConstrainActorPosition(new Vector2(100f, -100f), 0.2f);
+                Vector2 large = arena.ConstrainActorPosition(new Vector2(100f, -100f), 0.8f);
+                Assert.That(arena.IsActorSafelyInside(small, 0.2f), Is.True);
+                Assert.That(arena.IsActorSafelyInside(large, 0.8f), Is.True);
+                Assert.That(large.x, Is.LessThan(small.x));
+                Assert.That(large.y, Is.GreaterThan(small.y));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(arena.gameObject);
+            }
+        }
+
+        [Test]
+        public void ArenaContainment_OutsideRecoveryReturnsNearestSafeWalkablePosition()
+        {
+            ArenaRuntime arena = CreateArenaRuntime(411);
+            try
+            {
+                Vector2 recovered = arena.RecoverActorPosition(new Vector2(500f, 500f), 0.48f);
+                Assert.That(arena.IsActorSafelyInside(recovered, 0.48f), Is.True);
+                Assert.That(arena.IsWalkablePosition(recovered), Is.True);
+                Assert.That(recovered, Is.Not.EqualTo(arena.PlayerSpawn));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(arena.gameObject);
+            }
+        }
+
+        [Test]
         public void Damage_InvulnerabilityRejectsDamageUntilWindowEnds()
         {
             var model = new CombatantModel(100f, 80f);
@@ -125,25 +162,146 @@ namespace Crownfall.Tests
         }
 
         [Test]
-        public void UpgradeOffers_AreUniqueValidAndDeterministic()
+        public void UpgradeOffers_FirstScreenContainsThreeUniqueUnownedActiveBoons()
         {
             var build = new PlayerBuild();
-            UpgradeDefinition[] first = UpgradeCatalog.Offer(71, 2, build).ToArray();
-            UpgradeDefinition[] second = UpgradeCatalog.Offer(71, 2, build).ToArray();
-            Assert.That(first.Select(value => value.Id), Is.EqualTo(second.Select(value => value.Id)));
-            Assert.That(first.Select(value => value.Id).Distinct().Count(), Is.EqualTo(3));
+            UpgradeDefinition[] offers = UpgradeCatalog.Offer(new BoonOfferContext(71, 0, build, null, Array.Empty<UpgradeId>())).ToArray();
+            Assert.That(offers, Has.Length.EqualTo(3));
+            Assert.That(offers.Select(value => value.Id).Distinct().Count(), Is.EqualTo(3));
+            Assert.That(offers.All(value => value.IsActive && build.GetRank(value.Id) == 0), Is.True);
         }
 
         [Test]
-        public void UpgradeMaximumRank_IsEnforcedAndRemovedFromOffers()
+        public void UpgradeOffers_NeverContainBattleMendOrDuplicates()
         {
             var build = new PlayerBuild();
-            UpgradeDefinition definition = UpgradeCatalog.Get(UpgradeId.PhantomDash);
-            UpgradeCatalog.Apply(build, definition.Id);
-            Assert.Throws<InvalidOperationException>(() => UpgradeCatalog.Apply(build, definition.Id));
-            for (int offer = 0; offer < 20; offer++)
+            var progression = new BoonProgression();
+            for (int offerIndex = 0; offerIndex < 20; offerIndex++)
             {
-                Assert.That(UpgradeCatalog.Offer(22, offer, build).Any(value => value.Id == definition.Id), Is.False);
+                IReadOnlyList<UpgradeDefinition> offers = UpgradeCatalog.Offer(new BoonOfferContext(
+                    22, offerIndex, build, progression.MostRecentlySelected, progression.SelectionHistory));
+                Assert.That(offers.Any(value => value.Id == UpgradeId.BattleMend), Is.False);
+                Assert.That(offers.Select(value => value.Id).Distinct().Count(), Is.EqualTo(offers.Count));
+            }
+        }
+
+        [Test]
+        public void UpgradeCatalog_UsesRankTwoStandardCapsAndRankOneTransformativeCaps()
+        {
+            UpgradeDefinition[] standard = UpgradeCatalog.Active
+                .Where(value => value.Id != UpgradeId.PhantomDash && value.Id != UpgradeId.RoyalEcho)
+                .ToArray();
+            Assert.That(standard, Is.Not.Empty);
+            Assert.That(standard.All(value => value.MaximumRank == 2), Is.True);
+            Assert.That(UpgradeCatalog.Get(UpgradeId.PhantomDash).MaximumRank, Is.EqualTo(1));
+            Assert.That(UpgradeCatalog.Get(UpgradeId.RoyalEcho).MaximumRank, Is.EqualTo(1));
+            Assert.That(UpgradeCatalog.Get(UpgradeId.BattleMend).IsActive, Is.False);
+        }
+
+        [Test]
+        public void UpgradeOffers_GuaranteeMostRecentIncompleteBoon()
+        {
+            var build = new PlayerBuild();
+            var progression = new BoonProgression();
+            UpgradeCatalog.Apply(build, UpgradeId.SharpEdge);
+            progression.RecordSelection(UpgradeId.SharpEdge);
+            IReadOnlyList<UpgradeDefinition> offers = UpgradeCatalog.Offer(new BoonOfferContext(
+                71, 1, build, progression.MostRecentlySelected, progression.SelectionHistory));
+            Assert.That(offers[0].Id, Is.EqualTo(UpgradeId.SharpEdge));
+        }
+
+        [Test]
+        public void UpgradeOffers_RemoveMaximizedBoonsAndPreferAnotherOwnedIncompleteBoon()
+        {
+            var build = new PlayerBuild();
+            var progression = new BoonProgression();
+            UpgradeCatalog.Apply(build, UpgradeId.SharpEdge);
+            progression.RecordSelection(UpgradeId.SharpEdge);
+            UpgradeCatalog.Apply(build, UpgradeId.Momentum);
+            progression.RecordSelection(UpgradeId.Momentum);
+            IReadOnlyList<UpgradeDefinition> progressionOffer = UpgradeCatalog.Offer(new BoonOfferContext(
+                71, 2, build, progression.MostRecentlySelected, progression.SelectionHistory));
+            Assert.That(progressionOffer.Take(2).Select(value => value.Id),
+                Is.EqualTo(new[] { UpgradeId.Momentum, UpgradeId.SharpEdge }));
+
+            UpgradeCatalog.Apply(build, UpgradeId.Momentum);
+            progression.RecordSelection(UpgradeId.Momentum);
+            IReadOnlyList<UpgradeDefinition> afterMaximum = UpgradeCatalog.Offer(new BoonOfferContext(
+                71, 3, build, progression.MostRecentlySelected, progression.SelectionHistory));
+            Assert.That(afterMaximum.Any(value => value.Id == UpgradeId.Momentum), Is.False);
+            Assert.That(afterMaximum[0].Id, Is.EqualTo(UpgradeId.SharpEdge));
+            Assert.Throws<InvalidOperationException>(() => UpgradeCatalog.Apply(build, UpgradeId.Momentum));
+        }
+
+        [Test]
+        public void UpgradeOffers_SameSeedAndSelectionHistoryAreReproducible()
+        {
+            var firstBuild = new PlayerBuild();
+            var secondBuild = new PlayerBuild();
+            var firstProgression = new BoonProgression();
+            var secondProgression = new BoonProgression();
+            foreach (UpgradeId id in new[] { UpgradeId.SharpEdge, UpgradeId.Momentum })
+            {
+                UpgradeCatalog.Apply(firstBuild, id);
+                UpgradeCatalog.Apply(secondBuild, id);
+                firstProgression.RecordSelection(id);
+                secondProgression.RecordSelection(id);
+            }
+            UpgradeId[] first = UpgradeCatalog.Offer(new BoonOfferContext(
+                919, 2, firstBuild, firstProgression.MostRecentlySelected, firstProgression.SelectionHistory)).Select(value => value.Id).ToArray();
+            UpgradeId[] second = UpgradeCatalog.Offer(new BoonOfferContext(
+                919, 2, secondBuild, secondProgression.MostRecentlySelected, secondProgression.SelectionHistory)).Select(value => value.Id).ToArray();
+            Assert.That(first, Is.EqualTo(second));
+        }
+
+        [Test]
+        public void FourBoonSelections_SpendExactlyFourPointsAndSupportCoherentBuilds()
+        {
+            var variedBuild = new PlayerBuild();
+            var variedProgression = new BoonProgression();
+            for (int offerIndex = 0; offerIndex < 4; offerIndex++)
+            {
+                IReadOnlyList<UpgradeDefinition> offers = UpgradeCatalog.Offer(new BoonOfferContext(
+                    1357, offerIndex, variedBuild, variedProgression.MostRecentlySelected, variedProgression.SelectionHistory));
+                UpgradeDefinition choice = offers.First(value => variedBuild.GetRank(value.Id) == 0);
+                UpgradeCatalog.Apply(variedBuild, choice.Id);
+                variedProgression.RecordSelection(choice.Id);
+            }
+            Assert.That(variedProgression.PointsSpent, Is.EqualTo(4));
+            Assert.That(variedBuild.GetOwned().Values.Sum(), Is.EqualTo(4));
+            Assert.That(variedBuild.GetOwned().Count, Is.EqualTo(4));
+
+            var focusedBuild = new PlayerBuild();
+            var focusedProgression = new BoonProgression();
+            UpgradeId? current = null;
+            for (int offerIndex = 0; offerIndex < 4; offerIndex++)
+            {
+                IReadOnlyList<UpgradeDefinition> offers = UpgradeCatalog.Offer(new BoonOfferContext(
+                    2468, offerIndex, focusedBuild, focusedProgression.MostRecentlySelected, focusedProgression.SelectionHistory));
+                UpgradeDefinition choice = current.HasValue && offers.Any(value => value.Id == current.Value)
+                    ? offers.First(value => value.Id == current.Value)
+                    : offers.First(value => value.MaximumRank == 2 && focusedBuild.GetRank(value.Id) == 0);
+                UpgradeCatalog.Apply(focusedBuild, choice.Id);
+                focusedProgression.RecordSelection(choice.Id);
+                current = focusedBuild.GetRank(choice.Id) < choice.MaximumRank ? choice.Id : null;
+            }
+            Assert.That(focusedProgression.PointsSpent, Is.EqualTo(4));
+            Assert.That(focusedBuild.GetOwned().Values.OrderByDescending(value => value), Is.EqualTo(new[] { 2, 2 }));
+        }
+
+        [Test]
+        public void UpgradeOffers_NeverPresentRankAboveDefinitionMaximum()
+        {
+            var build = new PlayerBuild();
+            var progression = new BoonProgression();
+            for (int offerIndex = 0; offerIndex < 4; offerIndex++)
+            {
+                IReadOnlyList<UpgradeDefinition> offers = UpgradeCatalog.Offer(new BoonOfferContext(
+                    9876, offerIndex, build, progression.MostRecentlySelected, progression.SelectionHistory));
+                Assert.That(offers.All(value => build.GetRank(value.Id) + 1 <= value.MaximumRank), Is.True);
+                UpgradeDefinition choice = offers[offerIndex % offers.Count];
+                UpgradeCatalog.Apply(build, choice.Id);
+                progression.RecordSelection(choice.Id);
             }
         }
 
@@ -318,6 +476,12 @@ namespace Crownfall.Tests
         {
             Assert.That(typeof(TinySwordsCatalog).Assembly.GetName().Name, Is.EqualTo("Crownfall.Runtime"));
             Assert.That(typeof(GameBootstrap).Assembly.GetReferencedAssemblies().Any(value => value.Name == "Crownfall.Editor"), Is.False);
+        }
+
+        private static ArenaRuntime CreateArenaRuntime(int seed)
+        {
+            RunNode node = RunPlan.Create(seed).Steps[0].Primary;
+            return ArenaRuntime.Create(null, node);
         }
     }
 }
