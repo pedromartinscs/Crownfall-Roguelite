@@ -1,31 +1,35 @@
-# Tiny Swords pipeline status
+# Crownfall status
 
-Current milestone: deterministic installer pipeline complete and validated on 2026-07-31.
+Current milestone: playable Windows portfolio demo release candidate on `codex/crownfall-demo`.
 
-- [x] Repository and Unity version audited.
-- [x] Complete local directory and PNG dimensions audited.
-- [x] Asset-family slicing profiles established from actual files.
-- [x] Public/local separation implemented.
-- [x] Installer and generated showcase implemented.
-- [x] Batch entry point and Edit Mode tests implemented.
-- [x] Compile, test, delete/reinstall, absent-pack, and repository-safety validation completed.
-- [x] Successful local milestone commits created.
+- [x] Deterministic Tiny Swords installer preserved and expanded through typed logical resources.
+- [x] Minimal public bootstrap and actionable missing-catalog screen.
+- [x] Keyboard/mouse and gamepad-aware player combat and UI.
+- [x] Deterministic nine-node run across three regions with route choices.
+- [x] Connectivity-validated procedural arenas and grid navigation.
+- [x] Warrior, Archer, Lancer, Monk, elite behavior, and group coordination.
+- [x] Elimination, siege, survival, rewards, and soft-lock cleanup.
+- [x] Eighteen upgrades with ranks, validity filtering, and behavioral synergies.
+- [x] Two-phase Usurper boss, victory, defeat, results, and run statistics.
+- [x] Procedural audio, pooled effects/projectiles, UI transitions, camera feedback, and authored deaths.
+- [x] Portable compile/install/test/build scripts and Editor developer tools.
+- [x] Windows x64 player created and launched successfully.
+- [x] Final delete/reinstall, missing-pack compile, complete-suite rerun, and clean Git audit.
 
-## Validation record
+## Latest observed validation
 
-- Exact editor: Unity `6000.4.0f1` at the standard Unity Hub path.
-- Clean compile: exit `0`; no C# compiler errors.
-- Batch install/validate: exit `0`; 410 source PNGs configured; 21 generated resources plus the manifest; showcase structure validation succeeded.
-- Edit Mode: 15/15 tests passed, 0 failed, 0 skipped (the parameterized slicing suite includes normal units, Lancers, terrain, particles, and tall tree canvases).
-- Destructive recovery: verified and removed only `Assets/Crownfall/Generated/`, then reinstalled; the same 22 non-metadata paths were recreated and validation passed.
-- Missing-pack simulation: temporarily moved the five ignored source directories to a verified `C:\tmp` path and restored them in `finally`; public compile exited `0`, installer exited `1`, and reported every missing/misplaced directory with repair instructions.
-- Safety audit: no Generated asset and no third-party file other than the permitted README pair is tracked; generated and source artwork paths are ignored; no unexpected versioned binaries or local source GUID references were found.
+- Exact editor: Unity `6000.4.0f1` (`8cf496087c8f`).
+- Compile: exit `0`, with no C# compiler warning or error.
+- Edit Mode: 31/31 passed, 0 failed, 0 skipped.
+- Play Mode: 5/5 passed before regeneration and 5/5 passed again after regeneration.
+- Installer: configured 410 source PNGs, generated 94 resources plus the manifest, and validation passed.
+- Delete/reinstall: 95 non-metadata generated paths recreated with zero path differences; Unity exit `0`.
+- Missing-pack simulation: public compile exit `0`; installer exit `1` with 43 actionable missing-source errors; local source restored and installer validation passed.
+- Windows build: succeeded at `Builds/Windows/Crownfall/Crownfall.exe`; 188 files, 200,249,905 bytes (190.97 MiB).
+- Standalone: title and deterministic seed `12345` gameplay launched; the process remained alive, final presentation was inspected, and Player.log contained no runtime exception.
+- Safety: no generated or third-party artwork is tracked; only the permitted Tiny Swords README pair is tracked; build and Generated paths are ignored.
 
-Generated showcase: `Assets/Crownfall/Generated/Scenes/TinySwordsShowcase.unity` (ignored and reproducible).
+## Local demo milestones
 
-## Local milestones
-
-- `79ca292` — `docs: audit Tiny Swords asset pipeline`
-- `91bea91` — `feat: add deterministic Tiny Swords installer`
-
-Update this document after every validated milestone. It must describe observed results, not intended results.
+- `7de9c8f` - `feat: add Crownfall gameplay foundation`
+- `df9f6aa` - `feat: polish presentation and release tooling`

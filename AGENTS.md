@@ -12,6 +12,7 @@
 - `Assets/Crownfall/Runtime/`: public runtime abstractions; must compile without Tiny Swords.
 - `Assets/Crownfall/Editor/TinySwordsInstaller/`: versioned installer, validation, batch entry point, and showcase generation.
 - `Assets/Crownfall/Tests/EditMode/`: deterministic and integration Edit Mode tests.
+- `Assets/Crownfall/Tests/PlayMode/`: bootstrap and complete-path smoke tests.
 - `Assets/Crownfall/Documentation/`: Unity-visible installation documentation.
 - `Assets/Crownfall/Generated/`: ignored, disposable installer output only.
 - `Assets/ThirdParty/PixelFrog/TinySwords/`: ignored local source pack; only its existing `README.md` and permitted `.meta` may be versioned.
@@ -35,9 +36,14 @@ $unity = 'C:\Program Files\Unity\Hub\Editor\6000.4.0f1\Editor\Unity.exe'
 & $unity -batchmode -nographics -quit -projectPath (Get-Location) -logFile Logs/crownfall-compile.log
 & $unity -batchmode -nographics -projectPath (Get-Location) -executeMethod Crownfall.Editor.TinySwordsBatch.InstallAndValidate -logFile Logs/tiny-swords-install.log
 & $unity -batchmode -nographics -projectPath (Get-Location) -runTests -testPlatform EditMode -testResults Logs/editmode-results.xml -logFile Logs/editmode-tests.log
+& $unity -batchmode -nographics -projectPath (Get-Location) -runTests -testPlatform PlayMode -testResults Logs/playmode-results.xml -logFile Logs/playmode-tests.log
+& $unity -batchmode -nographics -projectPath (Get-Location) -executeMethod Crownfall.Editor.Build.CrownfallBuildBatch.BuildWindows -logFile Logs/windows-build.log
 ```
 
 The installer batch method exits `0` on success and nonzero on validation failure. Inspect both the process exit code and log.
+Portable wrappers are available in `scripts/compile.ps1`, `scripts/install-tiny-swords.ps1`, `scripts/test.ps1`, and `scripts/build-windows.ps1`.
+
+The Windows build belongs under ignored `Builds/Windows/Crownfall/`. Use `Tools > Crownfall > Developer Tools` only in the Editor for seeded starts, spawn/stress controls, generation diagnostics, and confirmed save reset.
 
 ## Third-party and generated-file rules
 

@@ -1,10 +1,9 @@
-# Tiny Swords installation pipeline plan
+# Crownfall release plan
 
-1. Audit the Unity version, repository, Git state, and every local Tiny Swords file.
-2. Keep public runtime types independent of local artwork and isolate all disposable output under `Assets/Crownfall/Generated/`.
-3. Implement deterministic path validation, asset-family classification, fixed-canvas slicing, importer configuration, generated animation/catalog/prefab resources, and a generated showcase.
-4. Expose menu commands and a batch-mode install-and-validate entry point.
-5. Cover missing assets, required structure, slicing, path mapping, output containment, idempotency, and showcase catalog completeness with Edit Mode tests.
-6. Compile, test, install, delete, reinstall, compare manifests, simulate absent artwork, and audit Git safety before local milestone commits.
-
-The initial showcase set is deliberately smaller than the complete pack, but importer classification covers every PNG family. Unsupported/ambiguous presentation sheets remain documented rather than guessed at runtime.
+1. Preserve and extend the validated Tiny Swords logical catalog for gameplay-only resources.
+2. Deliver the public bootstrap, input, Blue Warrior combat, state flow, title/HUD/pause/results UI, save data, and procedural audio.
+3. Implement deterministic connected arenas, navigation, four enemy archetypes, group coordination, three encounters, elite routes, and nine-node run planning.
+4. Add eighteen upgrades, route rewards, the two-phase Usurper, victory/defeat, gamepad navigation, pooled effects, and developer tools.
+5. Maintain installer coverage and add gameplay Edit Mode and Play Mode regression suites.
+6. Produce and launch the Windows player, visually inspect title/gameplay, balance the opening, and complete delete/reinstall and missing-pack safety validation.
+7. Record the final validation evidence and local commits without pushing.
