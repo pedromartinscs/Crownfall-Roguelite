@@ -206,5 +206,50 @@ namespace Crownfall.Editor
                 errors.Add("Invalid SFX importer settings: " + path);
             }
         }
+
+        public static IDisposable ApplyWebGLMusicSettings()
+        {
+            return new WebGLMusicSettingsScope(new[] { MenuMusicPath, GauntletMusicPath, BossMusicPath });
+        }
+
+        private sealed class WebGLMusicSettingsScope : IDisposable
+        {
+            private readonly List<(string Path, AudioImporterSampleSettings Settings)> originals =
+                new List<(string Path, AudioImporterSampleSettings Settings)>();
+            private bool disposed;
+
+            public WebGLMusicSettingsScope(IEnumerable<string> paths)
+            {
+                foreach (string path in paths)
+                {
+                    AudioImporter importer = RequireImporter(path);
+                    AudioImporterSampleSettings original = importer.defaultSampleSettings;
+                    originals.Add((path, original));
+                    AudioImporterSampleSettings webSettings = original;
+                    webSettings.loadType = AudioClipLoadType.CompressedInMemory;
+                    webSettings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+                    webSettings.compressionFormat = AudioCompressionFormat.AAC;
+                    webSettings.quality = 0.65f;
+                    webSettings.preloadAudioData = false;
+                    importer.defaultSampleSettings = webSettings;
+                    importer.SaveAndReimport();
+                }
+            }
+
+            public void Dispose()
+            {
+                if (disposed)
+                {
+                    return;
+                }
+                disposed = true;
+                foreach ((string path, AudioImporterSampleSettings settings) in originals)
+                {
+                    AudioImporter importer = RequireImporter(path);
+                    importer.defaultSampleSettings = settings;
+                    importer.SaveAndReimport();
+                }
+            }
+        }
     }
 }

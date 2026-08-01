@@ -4,6 +4,87 @@ using UnityEngine;
 
 namespace Crownfall
 {
+    public interface ICrownfallSaveBackend
+    {
+        string Location { get; }
+        bool TryRead(out string json);
+        void Write(string json);
+        void Reset();
+    }
+
+    public sealed class CrownfallFileSaveBackend : ICrownfallSaveBackend
+    {
+        private readonly string directory;
+
+        public string Location => Path.Combine(directory, CrownfallSaveService.FileName);
+
+        public CrownfallFileSaveBackend(string directoryPath)
+        {
+            directory = directoryPath;
+        }
+
+        public bool TryRead(out string json)
+        {
+            if (!File.Exists(Location))
+            {
+                json = null;
+                return false;
+            }
+            json = File.ReadAllText(Location);
+            return true;
+        }
+
+        public void Write(string json)
+        {
+            Directory.CreateDirectory(directory);
+            string temporary = Location + ".tmp";
+            File.WriteAllText(temporary, json);
+            if (File.Exists(Location))
+            {
+                File.Delete(Location);
+            }
+            File.Move(temporary, Location);
+        }
+
+        public void Reset()
+        {
+            if (File.Exists(Location))
+            {
+                File.Delete(Location);
+            }
+        }
+    }
+
+    public sealed class CrownfallPlayerPrefsSaveBackend : ICrownfallSaveBackend
+    {
+        public const string SaveKey = "com.crownfall-portfolio.crownfall.save.v3";
+
+        public string Location => "PlayerPrefs:" + SaveKey;
+
+        public bool TryRead(out string json)
+        {
+            if (!PlayerPrefs.HasKey(SaveKey))
+            {
+                json = null;
+                return false;
+            }
+            json = PlayerPrefs.GetString(SaveKey);
+            return true;
+        }
+
+        public void Write(string json)
+        {
+            PlayerPrefs.SetString(SaveKey, json);
+            PlayerPrefs.Save();
+        }
+
+        public void Reset()
+        {
+            PlayerPrefs.DeleteKey(SaveKey);
+            PlayerPrefs.Save();
+        }
+    }
+
     [Serializable]
     public sealed class CrownfallSettingsData
     {
@@ -35,39 +116,38 @@ namespace Crownfall
     public sealed class CrownfallSaveService
     {
         public const string FileName = "crownfall-save-v2.json";
-        private readonly string directory;
+        private readonly ICrownfallSaveBackend backend;
 
-        public string SavePath => Path.Combine(directory, FileName);
+        public string SavePath => backend.Location;
 
         public CrownfallSaveService(string directoryPath = null)
         {
-            directory = string.IsNullOrWhiteSpace(directoryPath) ? Application.persistentDataPath : directoryPath;
+            if (!string.IsNullOrWhiteSpace(directoryPath))
+            {
+                backend = new CrownfallFileSaveBackend(directoryPath);
+                return;
+            }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            backend = new CrownfallPlayerPrefsSaveBackend();
+#else
+            backend = new CrownfallFileSaveBackend(Application.persistentDataPath);
+#endif
+        }
+
+        public CrownfallSaveService(ICrownfallSaveBackend saveBackend)
+        {
+            backend = saveBackend ?? throw new ArgumentNullException(nameof(saveBackend));
         }
 
         public CrownfallSaveData Load()
         {
             try
             {
-                if (!File.Exists(SavePath))
+                if (!backend.TryRead(out string json))
                 {
                     return CrownfallSaveData.CreateDefault();
                 }
-                CrownfallSaveData data = JsonUtility.FromJson<CrownfallSaveData>(File.ReadAllText(SavePath));
-                if (data == null || data.version <= 0 || data.version > CrownfallSaveData.CurrentVersion)
-                {
-                    return CrownfallSaveData.CreateDefault();
-                }
-                data.settings ??= new CrownfallSettingsData();
-                if (data.version <= 2)
-                {
-                    data.settings.musicVolume = 0.75f;
-                }
-                data.settings.masterVolume = Mathf.Clamp01(data.settings.masterVolume);
-                data.settings.musicVolume = Mathf.Clamp01(data.settings.musicVolume);
-                data.settings.sfxVolume = Mathf.Clamp01(data.settings.sfxVolume);
-                data.settings.screenShake = Mathf.Clamp01(data.settings.screenShake);
-                data.version = CrownfallSaveData.CurrentVersion;
-                return data;
+                return Deserialize(json);
             }
             catch (Exception)
             {
@@ -81,23 +161,30 @@ namespace Crownfall
             {
                 throw new ArgumentNullException(nameof(data));
             }
-            Directory.CreateDirectory(directory);
             data.version = CrownfallSaveData.CurrentVersion;
-            string temporary = SavePath + ".tmp";
-            File.WriteAllText(temporary, JsonUtility.ToJson(data, true));
-            if (File.Exists(SavePath))
-            {
-                File.Delete(SavePath);
-            }
-            File.Move(temporary, SavePath);
+            backend.Write(JsonUtility.ToJson(data, true));
         }
 
-        public void Reset()
+        public void Reset() => backend.Reset();
+
+        public static CrownfallSaveData Deserialize(string json)
         {
-            if (File.Exists(SavePath))
+            CrownfallSaveData data = JsonUtility.FromJson<CrownfallSaveData>(json);
+            if (data == null || data.version <= 0 || data.version > CrownfallSaveData.CurrentVersion)
             {
-                File.Delete(SavePath);
+                return CrownfallSaveData.CreateDefault();
             }
+            data.settings ??= new CrownfallSettingsData();
+            if (data.version <= 2)
+            {
+                data.settings.musicVolume = 0.75f;
+            }
+            data.settings.masterVolume = Mathf.Clamp01(data.settings.masterVolume);
+            data.settings.musicVolume = Mathf.Clamp01(data.settings.musicVolume);
+            data.settings.sfxVolume = Mathf.Clamp01(data.settings.sfxVolume);
+            data.settings.screenShake = Mathf.Clamp01(data.settings.screenShake);
+            data.version = CrownfallSaveData.CurrentVersion;
+            return data;
         }
     }
 }

@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using Crownfall.Editor;
+using Crownfall.Editor.Build;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Crownfall.Tests
 {
@@ -368,6 +372,36 @@ namespace Crownfall.Tests
         }
 
         [Test]
+        public void WebGLSaveBackend_RoundTripsTheSharedSchema()
+        {
+            var backend = new MemorySaveBackend();
+            var service = new CrownfallSaveService(backend);
+            CrownfallSaveData data = CrownfallSaveData.CreateDefault();
+            data.lastSeed = 4444;
+            data.runsCompleted = 7;
+            service.Save(data);
+
+            Assert.That(backend.Json, Does.Contain($"\"version\": {CrownfallSaveData.CurrentVersion}"));
+            CrownfallSaveData loaded = service.Load();
+            Assert.That(loaded.lastSeed, Is.EqualTo(4444));
+            Assert.That(loaded.runsCompleted, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void WebGLSaveBackend_MalformedDataRecoversAndVersionTwoMigrates()
+        {
+            var backend = new MemorySaveBackend { Json = "{ malformed" };
+            var service = new CrownfallSaveService(backend);
+            Assert.That(service.Load().version, Is.EqualTo(CrownfallSaveData.CurrentVersion));
+
+            backend.Json = "{\"version\":2,\"runsCompleted\":5,\"settings\":{\"masterVolume\":0.4,\"sfxVolume\":0.6}}";
+            CrownfallSaveData migrated = service.Load();
+            Assert.That(migrated.version, Is.EqualTo(CrownfallSaveData.CurrentVersion));
+            Assert.That(migrated.runsCompleted, Is.EqualTo(5));
+            Assert.That(migrated.settings.musicVolume, Is.EqualTo(0.75f).Within(0.001f));
+        }
+
+        [Test]
         public void EnemyDecisions_DistinguishAllFourArchetypes()
         {
             Assert.That(EnemyDecisionModel.Evaluate(EnemyArchetype.Warrior, 5f, true, false, true, 1f), Is.EqualTo(EnemyDecision.Pursue));
@@ -486,10 +520,100 @@ namespace Crownfall.Tests
             Assert.That(CrownfallUI.FormatBossHealth(900f, 818.4f), Is.EqualTo("819 / 819"));
         }
 
+        [Test]
+        public void PlatformPolicy_WebGLHidesQuitAndTargetsSixtyFps()
+        {
+            Assert.That(CrownfallPlatform.ShowsQuitButton(RuntimePlatform.WebGLPlayer), Is.False);
+            Assert.That(CrownfallPlatform.ShowsQuitButton(RuntimePlatform.WindowsPlayer), Is.True);
+            Assert.That(CrownfallPlatform.ShowsQuitButton(RuntimePlatform.WindowsEditor), Is.True);
+            Assert.That(CrownfallPlatform.TargetFrameRate(RuntimePlatform.WebGLPlayer), Is.EqualTo(60));
+            Assert.That(CrownfallPlatform.TargetFrameRate(RuntimePlatform.WindowsPlayer), Is.EqualTo(120));
+        }
+
+        [Test]
+        public void WebGLBuildPaths_AreStableAndIndexIsAtBuildRoot()
+        {
+            Assert.That(CrownfallBuild.WebGLOutputDirectory, Is.EqualTo("Builds/WebGL/Crownfall"));
+            Assert.That(CrownfallBuild.WebGLIndexPath, Is.EqualTo("Builds/WebGL/Crownfall/index.html"));
+            Assert.That(CrownfallWebGLRelease.PackagePath, Is.EqualTo("Releases/Crownfall-WebGL-v0.1.0.zip"));
+        }
+
+        [Test]
+        public void WebGLPlayerSettings_ApplyAndRestoreWithoutChangingWindowsGraphics()
+        {
+            GraphicsDeviceType[] windowsBefore = PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64);
+            string productBefore = PlayerSettings.productName;
+            using (CrownfallBuild.ApplyWebGLPlayerSettings())
+            {
+                Assert.That(PlayerSettings.productName, Is.EqualTo("Crownfall"));
+                Assert.That(PlayerSettings.defaultWebScreenWidth, Is.EqualTo(960));
+                Assert.That(PlayerSettings.defaultWebScreenHeight, Is.EqualTo(540));
+                Assert.That(PlayerSettings.WebGL.compressionFormat, Is.EqualTo(WebGLCompressionFormat.Gzip));
+                Assert.That(PlayerSettings.WebGL.decompressionFallback, Is.True);
+                Assert.That(PlayerSettings.WebGL.dataCaching, Is.True);
+                Assert.That(PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64), Is.EqualTo(windowsBefore));
+            }
+            Assert.That(PlayerSettings.productName, Is.EqualTo(productBefore));
+            Assert.That(PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64), Is.EqualTo(windowsBefore));
+        }
+
+        [Test]
+        public void WebGLValidation_RejectsMissingReferencedBuildFile()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "crownfall-webgl-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                File.WriteAllText(Path.Combine(directory, "index.html"),
+                    "<script>var buildUrl = \"Build\"; var loaderUrl = buildUrl + \"/missing.loader.js\";</script>");
+                Assert.That(CrownfallWebGLRelease.ValidateBuildDirectory(directory),
+                    Has.Some.Contains("missing file"));
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
+        public void WebGLValidation_RejectsZipWithoutRootIndex()
+        {
+            string zipPath = Path.Combine(Path.GetTempPath(), "crownfall-webgl-" + Guid.NewGuid().ToString("N") + ".zip");
+            try
+            {
+                using (FileStream stream = File.Create(zipPath))
+                using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+                {
+                    archive.CreateEntry("Crownfall/index.html");
+                }
+                Assert.That(CrownfallWebGLRelease.ValidateZipRoot(zipPath),
+                    Has.Some.Contains("at its root"));
+            }
+            finally
+            {
+                if (File.Exists(zipPath)) File.Delete(zipPath);
+            }
+        }
+
         private static ArenaRuntime CreateArenaRuntime(int seed)
         {
             RunNode node = RunPlan.Create(seed).Steps[0].Primary;
             return ArenaRuntime.Create(null, node);
+        }
+
+        private sealed class MemorySaveBackend : ICrownfallSaveBackend
+        {
+            public string Json { get; set; }
+            public string Location => "memory:test";
+
+            public bool TryRead(out string json)
+            {
+                json = Json;
+                return Json != null;
+            }
+
+            public void Write(string json) => Json = json;
+            public void Reset() => Json = null;
         }
     }
 }

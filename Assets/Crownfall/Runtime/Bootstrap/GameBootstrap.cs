@@ -92,7 +92,7 @@ namespace Crownfall
             }
             Instance = this;
             DontDestroyOnLoad(gameObject);
-            Application.targetFrameRate = 120;
+            Application.targetFrameRate = CrownfallPlatform.TargetFrameRate(Application.platform);
             saveService = new CrownfallSaveService();
             SaveData = saveService.Load();
             ApplyDisplaySettings();
@@ -556,6 +556,11 @@ namespace Crownfall
         private void OnApplicationQuit()
         {
             SaveNow();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            Audio?.HandleApplicationFocus(hasFocus);
         }
     }
 }

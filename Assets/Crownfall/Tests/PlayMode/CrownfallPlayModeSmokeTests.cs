@@ -54,6 +54,21 @@ namespace Crownfall.Tests
         }
 
         [UnityTest]
+        public IEnumerator AudioFocusResumeHooks_DoNotDuplicateSelectedMusic()
+        {
+            yield return new WaitForSecondsRealtime(0.8f);
+            CrownfallAudioService audio = GameBootstrap.Instance.Audio;
+            audio.PlayMusic(CrownfallMusic.Menu);
+            audio.HandleApplicationFocus(false);
+            audio.HandleApplicationFocus(true);
+            audio.HandleApplicationFocus(true);
+            yield return null;
+
+            Assert.That(audio.CurrentMusic, Is.EqualTo(CrownfallMusic.Menu));
+            Assert.That(audio.PlayingMusicSourceCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator StartingSeededRun_CreatesOneArenaAndNonEmptyWave()
         {
             GameBootstrap.Instance.StartNewRun(12039);

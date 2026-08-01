@@ -101,7 +101,10 @@ namespace Crownfall
             CreateButton(menu.transform, "SEEDED RUN", ShowSeededRun, true);
             CreateButton(menu.transform, "CONTROLS", ShowControls, false);
             CreateButton(menu.transform, "SETTINGS", ShowSettings, false);
-            CreateButton(menu.transform, "QUIT", ShowQuitConfirmation, false);
+            if (CrownfallPlatform.ShowsQuitButton(Application.platform))
+            {
+                CreateButton(menu.transform, "QUIT", ShowQuitConfirmation, false);
+            }
 
             Text footer = CreateText(panel.transform, "A Unity portfolio project by Pedro Martins Costa de Souza", 20, new Color(1f, 1f, 1f, 0.58f), FontStyle.Italic, TextAnchor.MiddleCenter, 35f);
             footer.rectTransform.anchorMin = footer.rectTransform.anchorMax = new Vector2(0.5f, 0f);

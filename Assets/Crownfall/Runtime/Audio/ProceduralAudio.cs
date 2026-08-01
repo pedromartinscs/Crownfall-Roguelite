@@ -22,6 +22,8 @@ namespace Crownfall
 
         public CrownfallAudioLibrary Library => library;
         public CrownfallMusic? CurrentMusic => currentMusic;
+        public int PlayingMusicSourceCount => (musicA != null && musicA.isPlaying ? 1 : 0) +
+                                              (musicB != null && musicB.isPlaying ? 1 : 0);
 
         public void Initialize(CrownfallSettingsData settings)
         {
@@ -108,6 +110,14 @@ namespace Crownfall
             musicFade = StartCoroutine(Crossfade(activeMusic, incoming, 0.65f));
             activeMusic = incoming;
             currentMusic = music;
+        }
+
+        public void HandleApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus && currentMusic.HasValue && activeMusic != null && !activeMusic.isPlaying)
+            {
+                activeMusic.Play();
+            }
         }
 
         public void BeginVictory()
