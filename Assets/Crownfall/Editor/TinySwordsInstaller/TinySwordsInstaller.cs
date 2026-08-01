@@ -30,7 +30,7 @@ namespace Crownfall.Editor
 
     public static class TinySwordsInstaller
     {
-        public const string InstallerVersion = "2.0.0";
+        public const string InstallerVersion = "2.1.0";
         private const float PixelsPerUnit = 64f;
         private const float AnimationFrameRate = 12f;
 
@@ -131,8 +131,9 @@ namespace Crownfall.Editor
                 var generatedPaths = new List<string>();
                 TinySwordsUnitEntry[] units = GenerateUnits(generatedPaths);
                 TinySwordsParticleEntry[] particles = GenerateParticles(generatedPaths);
+                TinySwordsAmbientEntry[] ambient = GenerateAmbient(generatedPaths);
                 TinySwordsSpriteEntry[] sprites = GenerateSpriteEntries();
-                TinySwordsCatalog catalog = GenerateCatalog(units, sprites, particles, generatedPaths);
+                TinySwordsCatalog catalog = GenerateCatalog(units, sprites, particles, ambient, generatedPaths);
                 GenerateShowcase(catalog, generatedPaths);
                 GenerateManifest(configuredCount, generatedPaths);
 
@@ -442,6 +443,29 @@ namespace Crownfall.Editor
             };
         }
 
+        private static TinySwordsAmbientEntry[] GenerateAmbient(List<string> generatedPaths)
+        {
+            Sprite[] idleSprites = LoadSprites(TinySwordsPaths.SourceAssetPath("Terrain/Resources/Meat/Sheep/Sheep_Idle.png"));
+            Sprite[] grassSprites = LoadSprites(TinySwordsPaths.SourceAssetPath("Terrain/Resources/Meat/Sheep/Sheep_Grass.png"));
+            string idlePath = TinySwordsPaths.GeneratedAssetPath("Animations/Ambient_Sheep_Idle.anim");
+            string grassPath = TinySwordsPaths.GeneratedAssetPath("Animations/Ambient_Sheep_Grass.anim");
+            AnimationClip idle = CreateAnimationClip(idlePath, idleSprites, true);
+            AnimationClip grass = CreateAnimationClip(grassPath, grassSprites, true);
+            generatedPaths.Add(idlePath);
+            generatedPaths.Add(grassPath);
+            string controllerPath = TinySwordsPaths.GeneratedAssetPath("Animators/Ambient_Sheep.controller");
+            AnimatorController controller = CreateController(controllerPath, new[]
+            {
+                new KeyValuePair<string, AnimationClip>("Idle", idle),
+                new KeyValuePair<string, AnimationClip>("Grass", grass)
+            });
+            generatedPaths.Add(controllerPath);
+            string prefabPath = TinySwordsPaths.GeneratedAssetPath("Prefabs/Ambient_Sheep.prefab");
+            GameObject prefab = CreateVisualPrefab(prefabPath, "Ambient_Sheep", idleSprites[0], controller);
+            generatedPaths.Add(prefabPath);
+            return new[] { new TinySwordsAmbientEntry(TinySwordsAmbientId.Sheep, prefab) };
+        }
+
         private static TinySwordsParticleEntry GenerateParticle(
             TinySwordsParticleId id,
             string name,
@@ -512,10 +536,11 @@ namespace Crownfall.Editor
             TinySwordsUnitEntry[] units,
             TinySwordsSpriteEntry[] sprites,
             TinySwordsParticleEntry[] particles,
+            TinySwordsAmbientEntry[] ambient,
             List<string> generatedPaths)
         {
             var catalog = ScriptableObject.CreateInstance<TinySwordsCatalog>();
-            catalog.Configure(InstallerVersion, units, sprites, particles);
+            catalog.Configure(InstallerVersion, units, sprites, particles, ambient);
             AssertGeneratedPath(TinySwordsPaths.CatalogPath);
             AssetDatabase.CreateAsset(catalog, TinySwordsPaths.CatalogPath);
             generatedPaths.Add(TinySwordsPaths.CatalogPath);

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56e0f27665c8bb2468e1b02319f50a97, type: 3}
+  m_Name: CrownfallAudioLibrary
+  m_EditorClassIdentifier: Crownfall.Runtime::Crownfall.CrownfallAudioLibrary
+  menuMusic: {fileID: 8300000, guid: 6cdc7dac674cfa5468cc356c5235c3f1, type: 3}
+  gauntletMusic: {fileID: 8300000, guid: 66f109a81195516478f7d6c9eebc8fdb, type: 3}
+  bossMusic: {fileID: 8300000, guid: cc9091b0749397c4792d4d1f1d118724, type: 3}
+  soundEffects:
+  - sound: 2
+    clip: {fileID: 8300000, guid: 47135b1bda59b054986f10f951d1e0da, type: 3}
+  - sound: 3
+    clip: {fileID: 8300000, guid: 1c5b36c3c171c864e8d8b555f159a761, type: 3}
+  - sound: 4
+    clip: {fileID: 8300000, guid: 15c50cdcc2a86ca4ea0edca9ec3b18d5, type: 3}
+  - sound: 6
+    clip: {fileID: 8300000, guid: 0bb5afd16f20be84d8a40809a2488cc6, type: 3}
+  - sound: 7
+    clip: {fileID: 8300000, guid: e9c03795bf57e28419c3dce1596858a4, type: 3}
+  - sound: 8
+    clip: {fileID: 8300000, guid: 08567f40ae51759488c7ee6da52b24e1, type: 3}
+  - sound: 10
+    clip: {fileID: 8300000, guid: 4aca0236355f784458b2ddd4d4207df1, type: 3}
+  - sound: 11
+    clip: {fileID: 8300000, guid: 4444d8f32ab038b4c950271a944fc9c6, type: 3}
+  - sound: 12
+    clip: {fileID: 8300000, guid: ff922db23fc7b0548ab550032cf41540, type: 3}
+  - sound: 13
+    clip: {fileID: 8300000, guid: 0c2473db696e2734b855c2972e316ecb, type: 3}
+  - sound: 15
+    clip: {fileID: 8300000, guid: f7b64e5ce121e7245abe55c810370424, type: 3}

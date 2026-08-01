@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Crownfall
@@ -137,7 +138,6 @@ namespace Crownfall
             origin = new Vector2(-(definition.Width - 1) * 0.5f, -(definition.Height - 1) * 0.5f);
             WorldBounds = new Bounds(Vector3.zero, new Vector3(definition.Width, definition.Height, 1f));
             Sprite floor = SpriteForRegion(catalog, node.Region);
-            Sprite water = GetSprite(catalog, TinySwordsSpriteId.Water, floor);
             Sprite rock = GetSprite(catalog, TinySwordsSpriteId.DecorationRock, floor);
             Sprite tree = GetSprite(catalog, TinySwordsSpriteId.DecorationTree, rock);
             Sprite bush = GetSprite(catalog, TinySwordsSpriteId.DecorationBush, rock);
@@ -162,7 +162,7 @@ namespace Crownfall
                     ArenaCellType cell = definition.GetCell(x, y);
                     if (cell == ArenaCellType.Floor)
                     {
-                        if (random.Chance(0.035f) && Vector2.Distance(position, PlayerSpawn) > 2.5f)
+                        if (HasBlockedNeighbor(definition, x, y) && random.Chance(0.18f) && Vector2.Distance(position, PlayerSpawn) > 3f)
                         {
                             Sprite decoration = random.Chance(0.55f) ? bush : GetSprite(catalog, TinySwordsSpriteId.ResourceWood, bush);
                             GameObject decor = CreateSprite("Decoration", decoration, position + new Vector2(random.Range(-0.22f, 0.22f), random.Range(-0.22f, 0.22f)), obstacleRoot, -10, new Color(1f, 1f, 1f, 0.88f));
@@ -172,15 +172,56 @@ namespace Crownfall
                         continue;
                     }
 
-                    Sprite obstacleSprite = cell == ArenaCellType.Water ? water : (random.Chance(0.48f) ? tree : rock);
-                    Color tint = cell == ArenaCellType.Water ? new Color(0.72f, 0.9f, 1f, 0.88f) : Color.white;
-                    GameObject obstacle = CreateSprite(cell.ToString(), obstacleSprite, position, obstacleRoot, 0, tint);
+                    Sprite obstacleSprite = random.Chance(0.48f) ? tree : rock;
+                    GameObject obstacle = CreateSprite(cell.ToString(), obstacleSprite, position, obstacleRoot, 0, Color.white);
                     obstacle.AddComponent<ArenaObstacle>();
                     BoxCollider2D collider = obstacle.AddComponent<BoxCollider2D>();
-                    collider.size = cell == ArenaCellType.Water ? new Vector2(0.98f, 0.98f) : new Vector2(0.72f, 0.58f);
-                    obstacle.transform.localScale = cell == ArenaCellType.Water ? Vector3.one : Vector3.one * (random.Chance(0.28f) ? 0.58f : 0.72f);
+                    collider.size = new Vector2(0.72f, 0.58f);
+                    obstacle.transform.localScale = Vector3.one * (random.Chance(0.28f) ? 0.58f : 0.72f);
                 }
             }
+            SpawnAmbientSheep(catalog, definition, random, obstacleRoot);
+        }
+
+        private void SpawnAmbientSheep(TinySwordsCatalog catalog, ArenaDefinition definition, IDeterministicRandom random, Transform parent)
+        {
+            if (catalog == null || !catalog.TryGetAmbient(TinySwordsAmbientId.Sheep, out TinySwordsAmbientEntry entry) || entry.Prefab == null)
+            {
+                return;
+            }
+            int created = 0;
+            for (int attempt = 0; attempt < 36 && created < 3; attempt++)
+            {
+                Vector2Int cell = new Vector2Int(random.Range(2, definition.Width - 2), random.Range(2, definition.Height - 2));
+                Vector2 position = CellToWorld(cell);
+                if (!definition.IsWalkable(cell) || Vector2.Distance(position, PlayerSpawn) < 4.5f ||
+                    definition.EnemySpawns.Contains(cell) || definition.ObjectiveSpawns.Contains(cell))
+                {
+                    continue;
+                }
+                GameObject sheep = Instantiate(entry.Prefab, position, Quaternion.identity, parent);
+                sheep.name = "Ambient Sheep";
+                foreach (Collider2D collider in sheep.GetComponentsInChildren<Collider2D>())
+                {
+                    Destroy(collider);
+                }
+                sheep.AddComponent<AmbientSheep>().Initialize(created);
+                decorations.Add(sheep);
+                created++;
+            }
+        }
+
+        private static bool HasBlockedNeighbor(ArenaDefinition definition, int x, int y)
+        {
+            foreach (Vector2Int direction in CardinalDirections)
+            {
+                Vector2Int candidate = new Vector2Int(x, y) + direction;
+                if (definition.IsInside(candidate) && definition.GetCell(candidate.x, candidate.y) == ArenaCellType.Blocked)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private Vector2 CellToWorld(Vector2Int cell) => origin + new Vector2(cell.x, cell.y);

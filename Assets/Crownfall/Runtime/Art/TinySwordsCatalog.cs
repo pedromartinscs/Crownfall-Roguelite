@@ -74,6 +74,11 @@ namespace Crownfall
         WaterSplash
     }
 
+    public enum TinySwordsAmbientId
+    {
+        Sheep
+    }
+
     [Serializable]
     public sealed class TinySwordsAnimationEntry
     {
@@ -162,6 +167,22 @@ namespace Crownfall
         }
     }
 
+    [Serializable]
+    public sealed class TinySwordsAmbientEntry
+    {
+        [SerializeField] private TinySwordsAmbientId id;
+        [SerializeField] private GameObject prefab;
+
+        public TinySwordsAmbientId Id => id;
+        public GameObject Prefab => prefab;
+
+        public TinySwordsAmbientEntry(TinySwordsAmbientId id, GameObject prefab)
+        {
+            this.id = id;
+            this.prefab = prefab;
+        }
+    }
+
     [CreateAssetMenu(menuName = "Crownfall/Tiny Swords Catalog", fileName = "TinySwordsCatalog")]
     public sealed class TinySwordsCatalog : ScriptableObject
     {
@@ -169,18 +190,22 @@ namespace Crownfall
         [SerializeField] private TinySwordsUnitEntry[] units = Array.Empty<TinySwordsUnitEntry>();
         [SerializeField] private TinySwordsSpriteEntry[] sprites = Array.Empty<TinySwordsSpriteEntry>();
         [SerializeField] private TinySwordsParticleEntry[] particles = Array.Empty<TinySwordsParticleEntry>();
+        [SerializeField] private TinySwordsAmbientEntry[] ambient = Array.Empty<TinySwordsAmbientEntry>();
 
         public string InstallerVersion => installerVersion;
         public IReadOnlyList<TinySwordsUnitEntry> Units => units;
         public IReadOnlyList<TinySwordsSpriteEntry> Sprites => sprites;
         public IReadOnlyList<TinySwordsParticleEntry> Particles => particles;
+        public IReadOnlyList<TinySwordsAmbientEntry> Ambient => ambient;
 
-        public void Configure(string version, TinySwordsUnitEntry[] unitEntries, TinySwordsSpriteEntry[] spriteEntries, TinySwordsParticleEntry[] particleEntries)
+        public void Configure(string version, TinySwordsUnitEntry[] unitEntries, TinySwordsSpriteEntry[] spriteEntries,
+            TinySwordsParticleEntry[] particleEntries, TinySwordsAmbientEntry[] ambientEntries = null)
         {
             installerVersion = version ?? string.Empty;
             units = unitEntries ?? Array.Empty<TinySwordsUnitEntry>();
             sprites = spriteEntries ?? Array.Empty<TinySwordsSpriteEntry>();
             particles = particleEntries ?? Array.Empty<TinySwordsParticleEntry>();
+            ambient = ambientEntries ?? Array.Empty<TinySwordsAmbientEntry>();
         }
 
         public bool TryGetUnit(TinySwordsFaction faction, TinySwordsUnitKind kind, out TinySwordsUnitEntry result)
@@ -224,6 +249,20 @@ namespace Crownfall
                 }
             }
 
+            result = null;
+            return false;
+        }
+
+        public bool TryGetAmbient(TinySwordsAmbientId id, out TinySwordsAmbientEntry result)
+        {
+            foreach (TinySwordsAmbientEntry entry in ambient)
+            {
+                if (entry.Id == id && entry.Prefab != null)
+                {
+                    result = entry;
+                    return true;
+                }
+            }
             result = null;
             return false;
         }

@@ -183,7 +183,7 @@ namespace Crownfall
                 if (!combatant.IsGuarding)
                 {
                     guardStartedAt = Time.time;
-                    visual.Play(TinySwordsAnimationId.Guard);
+                    visual.PlayOneShot(TinySwordsAnimationId.Guard);
                 }
                 combatant.IsGuarding = combatant.SpendStamina(5f * Time.deltaTime);
             }
@@ -218,11 +218,11 @@ namespace Crownfall
             }
             if (movement.sqrMagnitude > 0.05f && !attacking && !dashing && !combatant.IsGuarding)
             {
-                visual.Play(TinySwordsAnimationId.Run);
+                visual.PlayLoop(TinySwordsAnimationId.Run);
             }
             else if (!attacking && !dashing && !combatant.IsGuarding)
             {
-                visual.Play(TinySwordsAnimationId.Idle);
+                visual.PlayLoop(TinySwordsAnimationId.Idle);
             }
             visual.SetFacing(aim);
             combatant.Facing = aim;
@@ -261,7 +261,7 @@ namespace Crownfall
             float speed = build.AttackSpeedMultiplier * haste;
             float anticipation = 0.11f / speed;
             float recovery = (combo == 1 ? 0.29f : 0.36f) / speed;
-            visual.Play(combo == 1 ? TinySwordsAnimationId.Attack1 : TinySwordsAnimationId.Attack2);
+            visual.Replay(combo == 1 ? TinySwordsAnimationId.Attack1 : TinySwordsAnimationId.Attack2);
             yield return new WaitForSeconds(anticipation);
             bootstrap.Audio.Play(CrownfallSound.PlayerAttack, 0.9f, combo == 1 ? 1.06f : 0.92f);
             float baseDamage = combo == 1 ? 22f : 31f;
@@ -334,7 +334,7 @@ namespace Crownfall
             combatant.IsGuarding = false;
             dashReadyAt = Time.time + (0.9f * build.DashCooldownMultiplier);
             combatant.SetInvulnerableUntil(Time.time + PlayerCombatTuning.DashInvulnerabilitySeconds);
-            visual.Play(TinySwordsAnimationId.Run);
+            visual.Replay(TinySwordsAnimationId.Run);
             bootstrap.Audio.Play(CrownfallSound.Dash);
             CrownfallEffects.SpawnParticle(catalog, TinySwordsParticleId.Dust, transform.position, new Color(0.62f, 0.82f, 1f), 0.75f);
             Vector2 direction = movement.sqrMagnitude > 0.05f ? movement : aim;
@@ -357,7 +357,7 @@ namespace Crownfall
         {
             attacking = true;
             specialReadyAt = Time.time + 6f;
-            visual.Play(TinySwordsAnimationId.Guard);
+            visual.Replay(TinySwordsAnimationId.Guard);
             CrownfallEffects.CreateTelegraph(transform.position, aim, 2.4f, 1.4f, 0.42f, new Color(0.2f, 0.65f, 1f));
             yield return new WaitForSeconds(0.35f);
             PulseSpecial(42f * build.SpecialDamageMultiplier);

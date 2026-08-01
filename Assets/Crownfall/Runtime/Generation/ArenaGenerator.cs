@@ -163,23 +163,12 @@ namespace Crownfall
         {
             var random = new DeterministicRandom(seed);
             var cells = new ArenaCellType[width * height];
-            float obstacleChance = region == CrownfallRegion.OccupiedMeadows ? 0.08f : region == CrownfallRegion.RiverFortifications ? 0.13f : 0.17f;
-            float waterChance = region == CrownfallRegion.RiverFortifications ? 0.1f : 0.025f;
             for (int y = 0; y < height; y++)
             {
                 for (int x = 0; x < width; x++)
                 {
                     bool border = x == 0 || y == 0 || x == width - 1 || y == height - 1;
-                    ArenaCellType type = ArenaCellType.Floor;
-                    if (border || random.Chance(obstacleChance))
-                    {
-                        type = ArenaCellType.Blocked;
-                    }
-                    else if (random.Chance(waterChance))
-                    {
-                        type = ArenaCellType.Water;
-                    }
-                    cells[(y * width) + x] = type;
+                    cells[(y * width) + x] = border ? ArenaCellType.Blocked : ArenaCellType.Floor;
                 }
             }
 
@@ -199,6 +188,28 @@ namespace Crownfall
                 new Vector2Int(width - 4, height / 2)
             };
             var arena = new ArenaDefinition(width, height, cells, player, enemies, objectives);
+
+            int clusterCount = region == CrownfallRegion.OccupiedMeadows ? 5 : region == CrownfallRegion.RiverFortifications ? 6 : 7;
+            for (int cluster = 0; cluster < clusterCount; cluster++)
+            {
+                Vector2Int center = new Vector2Int(random.Range(2, width - 2), random.Range(2, height - 2));
+                if (Vector2Int.Distance(center, player) < 3.5f)
+                {
+                    continue;
+                }
+                arena.SetCell(center.x, center.y, ArenaCellType.Blocked);
+                Vector2Int[] offsets = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
+                int companions = random.Range(1, 4);
+                for (int index = 0; index < companions; index++)
+                {
+                    Vector2Int candidate = center + offsets[random.Range(0, offsets.Length)];
+                    if (candidate.x > 1 && candidate.y > 1 && candidate.x < width - 2 && candidate.y < height - 2 &&
+                        Vector2Int.Distance(candidate, player) >= 3f)
+                    {
+                        arena.SetCell(candidate.x, candidate.y, ArenaCellType.Blocked);
+                    }
+                }
+            }
 
             ClearRadius(arena, player, 2);
             foreach (Vector2Int spawn in enemies)

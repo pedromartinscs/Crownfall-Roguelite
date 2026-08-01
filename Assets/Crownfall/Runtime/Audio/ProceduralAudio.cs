@@ -1,44 +1,47 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace Crownfall
 {
-    public enum CrownfallSound
+    public sealed class CrownfallAudioService : MonoBehaviour
     {
-        MenuMove,
-        Confirm,
-        PlayerAttack,
-        Impact,
-        Block,
-        GuardBreak,
-        Dash,
-        ArcherShot,
-        Heal,
-        Upgrade,
-        PlayerDamage,
-        EnemyDeath,
-        BossPhase,
-        Victory,
-        Defeat
-    }
-
-    public sealed class ProceduralAudio : MonoBehaviour
-    {
-        private readonly Dictionary<CrownfallSound, AudioClip> clips = new Dictionary<CrownfallSound, AudioClip>();
-        private AudioSource source;
+        private const int SfxPoolSize = 10;
+        private readonly Dictionary<CrownfallSound, AudioClip> fallbacks = new Dictionary<CrownfallSound, AudioClip>();
+        private readonly List<AudioSource> sfxSources = new List<AudioSource>();
+        private CrownfallAudioLibrary library;
+        private AudioSource musicA;
+        private AudioSource musicB;
+        private AudioSource activeMusic;
+        private Coroutine musicFade;
+        private CrownfallMusic? currentMusic;
         private float masterVolume = 0.85f;
+        private float musicVolume = 0.75f;
         private float sfxVolume = 0.9f;
+
+        public CrownfallAudioLibrary Library => library;
+        public CrownfallMusic? CurrentMusic => currentMusic;
 
         public void Initialize(CrownfallSettingsData settings)
         {
-            source = gameObject.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            source.spatialBlend = 0f;
+            library = Resources.Load<CrownfallAudioLibrary>("CrownfallAudioLibrary");
+            musicA = CreateSource("Music A");
+            musicB = CreateSource("Music B");
+            musicA.loop = true;
+            musicB.loop = true;
+            for (int index = 0; index < SfxPoolSize; index++)
+            {
+                sfxSources.Add(CreateSource($"SFX {index + 1}"));
+            }
             ApplySettings(settings);
             foreach (CrownfallSound sound in Enum.GetValues(typeof(CrownfallSound)))
             {
-                clips[sound] = Generate(sound);
+                fallbacks[sound] = GenerateFallback(sound);
+            }
+            if (library == null)
+            {
+                Debug.LogWarning("CrownfallAudioLibrary is missing. Procedural audio fallbacks remain active.");
             }
         }
 
@@ -49,20 +52,132 @@ namespace Crownfall
                 return;
             }
             masterVolume = Mathf.Clamp01(settings.masterVolume);
+            musicVolume = Mathf.Clamp01(settings.musicVolume);
             sfxVolume = Mathf.Clamp01(settings.sfxVolume);
+            if (activeMusic != null && musicFade == null)
+            {
+                activeMusic.volume = masterVolume * musicVolume;
+            }
         }
+
+        public bool UsesImportedClip(CrownfallSound sound) => library != null && library.TryGetSound(sound, out _);
 
         public void Play(CrownfallSound sound, float volume = 1f, float pitch = 1f)
         {
-            if (source == null || !clips.TryGetValue(sound, out AudioClip clip))
+            AudioClip clip = null;
+            if (library != null)
+            {
+                library.TryGetSound(sound, out clip);
+            }
+            if (clip == null)
+            {
+                fallbacks.TryGetValue(sound, out clip);
+            }
+            if (clip == null)
             {
                 return;
             }
+            AudioSource source = FindSfxSource();
             source.pitch = Mathf.Clamp(pitch, 0.65f, 1.5f);
-            source.PlayOneShot(clip, Mathf.Clamp01(volume) * masterVolume * sfxVolume);
+            source.volume = Mathf.Clamp01(volume) * masterVolume * sfxVolume;
+            source.clip = clip;
+            source.Play();
         }
 
-        private static AudioClip Generate(CrownfallSound sound)
+        public void PlayMusic(CrownfallMusic music)
+        {
+            AudioClip clip = library?.GetMusic(music);
+            if (clip == null)
+            {
+                Debug.LogWarning($"Crownfall music clip is unavailable: {music}.");
+                return;
+            }
+            if (currentMusic == music && activeMusic != null && activeMusic.isPlaying)
+            {
+                return;
+            }
+            if (musicFade != null)
+            {
+                StopCoroutine(musicFade);
+            }
+            AudioSource incoming = activeMusic == musicA ? musicB : musicA;
+            incoming.clip = clip;
+            incoming.loop = true;
+            incoming.volume = 0f;
+            incoming.Play();
+            musicFade = StartCoroutine(Crossfade(activeMusic, incoming, 0.65f));
+            activeMusic = incoming;
+            currentMusic = music;
+        }
+
+        public void BeginVictory()
+        {
+            FadeOutMusic(0.55f);
+            Play(CrownfallSound.Victory, 1f);
+        }
+
+        public void BeginDefeat()
+        {
+            FadeOutMusic(0.45f);
+            Play(CrownfallSound.Defeat, 0.9f);
+        }
+
+        private void FadeOutMusic(float duration)
+        {
+            if (musicFade != null)
+            {
+                StopCoroutine(musicFade);
+            }
+            musicFade = StartCoroutine(Crossfade(activeMusic, null, duration));
+            activeMusic = null;
+            currentMusic = null;
+        }
+
+        private IEnumerator Crossfade(AudioSource outgoing, AudioSource incoming, float duration)
+        {
+            float startOutgoing = outgoing != null ? outgoing.volume : 0f;
+            float target = masterVolume * musicVolume;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                if (outgoing != null) outgoing.volume = Mathf.Lerp(startOutgoing, 0f, t);
+                if (incoming != null) incoming.volume = Mathf.Lerp(0f, target, t);
+                yield return null;
+            }
+            if (outgoing != null)
+            {
+                outgoing.Stop();
+                outgoing.clip = null;
+            }
+            if (incoming != null) incoming.volume = target;
+            musicFade = null;
+        }
+
+        private AudioSource FindSfxSource()
+        {
+            foreach (AudioSource candidate in sfxSources)
+            {
+                if (!candidate.isPlaying)
+                {
+                    return candidate;
+                }
+            }
+            return sfxSources[0];
+        }
+
+        private AudioSource CreateSource(string sourceName)
+        {
+            var sourceObject = new GameObject(sourceName);
+            sourceObject.transform.SetParent(transform, false);
+            AudioSource source = sourceObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            return source;
+        }
+
+        private static AudioClip GenerateFallback(CrownfallSound sound)
         {
             const int sampleRate = 22050;
             float duration = sound switch
@@ -75,48 +190,17 @@ namespace Crownfall
             int count = Mathf.CeilToInt(sampleRate * duration);
             var samples = new float[count];
             var random = new DeterministicRandom(DeterministicRandom.DeriveSeed(7717, (int)sound));
-            float baseFrequency = sound switch
-            {
-                CrownfallSound.MenuMove => 520f,
-                CrownfallSound.Confirm => 720f,
-                CrownfallSound.PlayerAttack => 160f,
-                CrownfallSound.Impact => 95f,
-                CrownfallSound.Block => 310f,
-                CrownfallSound.GuardBreak => 120f,
-                CrownfallSound.Dash => 240f,
-                CrownfallSound.ArcherShot => 430f,
-                CrownfallSound.Heal => 620f,
-                CrownfallSound.Upgrade => 820f,
-                CrownfallSound.PlayerDamage => 105f,
-                CrownfallSound.EnemyDeath => 80f,
-                CrownfallSound.BossPhase => 70f,
-                CrownfallSound.Victory => 440f,
-                CrownfallSound.Defeat => 145f,
-                _ => 220f
-            };
+            float baseFrequency = 180f + ((int)sound * 31f);
             for (int index = 0; index < count; index++)
             {
                 float time = index / (float)sampleRate;
                 float progress = index / (float)count;
                 float envelope = Mathf.Pow(1f - progress, sound is CrownfallSound.Victory or CrownfallSound.Defeat ? 1.2f : 2.4f);
-                float sweep = baseFrequency * (1f + ((0.5f - progress) * 0.35f));
-                float tone = Mathf.Sin(2f * Mathf.PI * sweep * time);
-                float harmonic = Mathf.Sin(2f * Mathf.PI * sweep * 2.03f * time) * 0.28f;
-                float noise = ((random.Value() * 2f) - 1f) *
-                              (sound is CrownfallSound.Impact or CrownfallSound.GuardBreak or CrownfallSound.Dash ? 0.35f : 0.08f);
-                if (sound == CrownfallSound.Victory)
-                {
-                    int note = Mathf.Min(3, Mathf.FloorToInt(progress * 4f));
-                    float noteFrequency = 440f * Mathf.Pow(2f, new[] { 0f, 4f, 7f, 12f }[note] / 12f);
-                    tone = Mathf.Sin(2f * Mathf.PI * noteFrequency * time);
-                }
-                else if (sound == CrownfallSound.Defeat)
-                {
-                    tone = Mathf.Sin(2f * Mathf.PI * (baseFrequency * (1f - (progress * 0.55f))) * time);
-                }
-                samples[index] = Mathf.Clamp((tone + harmonic + noise) * envelope * 0.26f, -0.75f, 0.75f);
+                float tone = Mathf.Sin(2f * Mathf.PI * baseFrequency * (1f - progress * 0.22f) * time);
+                float noise = ((random.Value() * 2f) - 1f) * 0.08f;
+                samples[index] = Mathf.Clamp((tone + noise) * envelope * 0.24f, -0.75f, 0.75f);
             }
-            AudioClip clip = AudioClip.Create("Crownfall_" + sound, count, 1, sampleRate, false);
+            AudioClip clip = AudioClip.Create("Crownfall_Fallback_" + sound, count, 1, sampleRate, false);
             clip.SetData(samples, 0);
             return clip;
         }

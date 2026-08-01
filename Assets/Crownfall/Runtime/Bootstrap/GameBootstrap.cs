@@ -59,7 +59,7 @@ namespace Crownfall
         public GameState State { get; private set; } = GameState.Boot;
         public TinySwordsCatalog Catalog { get; private set; }
         public CrownfallSaveData SaveData { get; private set; }
-        public ProceduralAudio Audio { get; private set; }
+        public CrownfallAudioService Audio { get; private set; }
         public CrownfallUI UI { get; private set; }
         public CrownfallCamera Camera { get; private set; }
         public PlayerController Player { get; private set; }
@@ -90,7 +90,7 @@ namespace Crownfall
             SaveData = saveService.Load();
             ApplyDisplaySettings();
             Catalog = Resources.Load<TinySwordsCatalog>(CatalogResourceName);
-            Audio = new GameObject("Procedural Audio").AddComponent<ProceduralAudio>();
+            Audio = new GameObject("Crownfall Audio").AddComponent<CrownfallAudioService>();
             Audio.transform.SetParent(transform, false);
             Audio.Initialize(SaveData.settings);
             UI = new GameObject("Interface").AddComponent<CrownfallUI>();
@@ -192,10 +192,10 @@ namespace Crownfall
                 return;
             }
             ConfigureCamera();
-            encounter = EncounterDirector.Create(this, Catalog, arena, currentNode);
+            encounter = EncounterDirector.Create(this, Catalog, arena, currentNode, session.Plan.Gauntlet);
             State = GameState.Gameplay;
             UI.ShowHud(CurrentSeed, !SaveData.tutorialAcknowledged && !tutorialAcknowledgedThisRun);
-            UI.Toast(RegionTitle(currentNode.Region), 1.8f);
+            UI.Toast("CROWNFALL: THE FIVE-WAVE GAUNTLET", 1.8f);
         }
 
         public void CompleteEncounter()
@@ -205,24 +205,18 @@ namespace Crownfall
                 return;
             }
             session.CompleteCurrent();
-            Player?.Heal(PlayerBuild.EncounterHealing);
-            runScore += 250 + Mathf.RoundToInt(currentNode.Difficulty * 100f) + (currentNode.Elite ? 200 : 0);
+            runScore += 1250;
             if (session.IsComplete)
             {
-                EndRun(true, "The Usurper is broken. The kingdom has a dawn again.");
+                EndRun(true, "The Usurper has fallen.\nThe kingdom has a dawn again.");
                 return;
             }
-            Time.timeScale = 0f;
-            ApplyRouteReward(currentNode.Reward);
         }
 
         public void RequestLevelUp()
         {
-            pendingLevelUps++;
-            if (State == GameState.Gameplay)
-            {
-                ShowNextUpgrade(false);
-            }
+            // The five-wave release grants one deterministic boon only after waves 1-4.
+            // XP still advances the displayed level but never interrupts active combat.
         }
 
         public void SelectUpgrade(UpgradeId id)
@@ -247,7 +241,7 @@ namespace Crownfall
             if (upgradeAfterEncounter)
             {
                 upgradeAfterEncounter = false;
-                ShowRouteChoice();
+                encounter?.ContinueAfterBoon();
             }
             else
             {
@@ -285,7 +279,7 @@ namespace Crownfall
             State = GameState.Results;
             Time.timeScale = 0f;
             float duration = Mathf.Max(0f, Time.unscaledTime - runStartedAt);
-            int cleared = session.CurrentStep;
+            int cleared = victory ? GauntletPlan.WaveCount : Mathf.Max(0, encounter?.CurrentWave ?? 0);
             if (victory)
             {
                 SaveData.runsCompleted++;
@@ -293,11 +287,11 @@ namespace Crownfall
                 {
                     SaveData.fastestVictorySeconds = duration;
                 }
-                Audio.Play(CrownfallSound.Victory);
+                Audio.BeginVictory();
             }
             else
             {
-                Audio.Play(CrownfallSound.Defeat);
+                Audio.BeginDefeat();
             }
             SaveData.enemiesDefeated += runEnemiesDefeated;
             SaveData.bestScore = Mathf.Max(SaveData.bestScore, runScore);
@@ -320,6 +314,7 @@ namespace Crownfall
             else
             {
                 UI.ShowTitle();
+                Audio.PlayMusic(CrownfallMusic.Menu);
             }
         }
 
@@ -390,31 +385,29 @@ namespace Crownfall
             yield break;
         }
 
-        private void ApplyRouteReward(RouteReward reward)
+        public void BeginInterWaveBoon(int clearedWave)
         {
-            switch (reward)
+            if (ending || encounter == null || clearedWave < 1 || clearedWave >= GauntletPlan.WaveCount)
             {
-                case RouteReward.Heal:
-                    Player?.Heal(35f);
-                    UI.Toast("RESTORED 35 HEALTH", 1.5f);
-                    ShowRouteChoice();
-                    break;
-                case RouteReward.MaxHealth:
-                    Player?.IncreaseMaxHealth(12f);
-                    UI.Toast("MAXIMUM HEALTH INCREASED", 1.5f);
-                    ShowRouteChoice();
-                    break;
-                case RouteReward.Blessing:
-                    Player?.Heal(18f);
-                    Player?.SetInvulnerable(0.5f);
-                    UI.Toast("LOYALIST BLESSING", 1.5f);
-                    ShowRouteChoice();
-                    break;
-                case RouteReward.Upgrade:
-                    pendingLevelUps++;
-                    ShowNextUpgrade(true);
-                    break;
+                return;
             }
+            pendingLevelUps = 1;
+            ShowNextUpgrade(true);
+        }
+
+        public void ResumeAfterBoon()
+        {
+            ResumeGameplay();
+        }
+
+        public void PlayAgain()
+        {
+            StartNewRun(null);
+        }
+
+        public void OpenSourceRepository()
+        {
+            Application.OpenURL("https://github.com/pedromartinscs/Crownfall-Roguelite");
         }
 
         private void ShowNextUpgrade(bool afterEncounter)
@@ -427,13 +420,6 @@ namespace Crownfall
             State = GameState.UpgradeSelection;
             Time.timeScale = 0f;
             UI.ShowUpgrade(UpgradeCatalog.Offer(CurrentSeed, upgradeOfferIndex++, PlayerBuild));
-        }
-
-        private void ShowRouteChoice()
-        {
-            State = GameState.RouteChoice;
-            Time.timeScale = 0f;
-            UI.ShowRouteChoice(session.Plan.Steps[session.CurrentStep]);
         }
 
         private void ResumeGameplay()
@@ -538,16 +524,6 @@ namespace Crownfall
         {
             return (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
                    (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
-        }
-
-        private static string RegionTitle(CrownfallRegion region)
-        {
-            return region switch
-            {
-                CrownfallRegion.OccupiedMeadows => "I — OCCUPIED MEADOWS",
-                CrownfallRegion.RiverFortifications => "II — RIVER FORTIFICATIONS",
-                _ => "III — THE BLACK KEEP"
-            };
         }
 
         private void OnApplicationQuit()

@@ -8,6 +8,7 @@ namespace Crownfall
     public sealed class CrownfallSettingsData
     {
         public float masterVolume = 0.85f;
+        public float musicVolume = 0.75f;
         public float sfxVolume = 0.9f;
         public float screenShake = 0.8f;
         public bool fullscreen = true;
@@ -16,7 +17,7 @@ namespace Crownfall
     [Serializable]
     public sealed class CrownfallSaveData
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         public int version = CurrentVersion;
         public CrownfallSettingsData settings = new CrownfallSettingsData();
@@ -57,6 +58,14 @@ namespace Crownfall
                     return CrownfallSaveData.CreateDefault();
                 }
                 data.settings ??= new CrownfallSettingsData();
+                if (data.version <= 2)
+                {
+                    data.settings.musicVolume = 0.75f;
+                }
+                data.settings.masterVolume = Mathf.Clamp01(data.settings.masterVolume);
+                data.settings.musicVolume = Mathf.Clamp01(data.settings.musicVolume);
+                data.settings.sfxVolume = Mathf.Clamp01(data.settings.sfxVolume);
+                data.settings.screenShake = Mathf.Clamp01(data.settings.screenShake);
                 data.version = CrownfallSaveData.CurrentVersion;
                 return data;
             }

@@ -83,7 +83,7 @@ namespace Crownfall
             titleRect.pivot = new Vector2(0.5f, 1f);
             titleRect.anchoredPosition = new Vector2(0f, -250f);
             titleRect.sizeDelta = new Vector2(900f, 110f);
-            Text subtitle = CreateText(panel.transform, "THE LAST LOYAL BLADE", 24, new Color(0.68f, 0.78f, 0.9f), FontStyle.Bold, TextAnchor.MiddleCenter, 45f);
+            Text subtitle = CreateText(panel.transform, "A FIVE-WAVE 2D ACTION ROGUELITE", 24, new Color(0.68f, 0.78f, 0.9f), FontStyle.Bold, TextAnchor.MiddleCenter, 45f);
             subtitle.rectTransform.anchorMin = subtitle.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             subtitle.rectTransform.pivot = new Vector2(0.5f, 1f);
             subtitle.rectTransform.anchoredPosition = new Vector2(0f, -355f);
@@ -100,7 +100,7 @@ namespace Crownfall
             CreateButton(menu.transform, "SETTINGS", ShowSettings, false);
             CreateButton(menu.transform, "QUIT", ShowQuitConfirmation, false);
 
-            Text footer = CreateText(panel.transform, "A deterministic 2D action roguelite", 20, new Color(1f, 1f, 1f, 0.58f), FontStyle.Italic, TextAnchor.MiddleCenter, 35f);
+            Text footer = CreateText(panel.transform, "A Unity portfolio project by Pedro Martins Costa de Souza", 20, new Color(1f, 1f, 1f, 0.58f), FontStyle.Italic, TextAnchor.MiddleCenter, 35f);
             footer.rectTransform.anchorMin = footer.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             footer.rectTransform.anchoredPosition = new Vector2(0f, 34f);
             footer.rectTransform.sizeDelta = new Vector2(760f, 35f);
@@ -124,12 +124,17 @@ namespace Crownfall
         public void ShowSettings()
         {
             GameObject panel = BeginScreen("Settings", Ink);
-            GameObject card = CenterCard(panel.transform, "Settings Card", new Vector2(900f, 720f));
+            GameObject card = CenterCard(panel.transform, "Settings Card", new Vector2(900f, 790f));
             AddVerticalLayout(card, 20f, new RectOffset(90, 90, 60, 60));
             CreateText(card.transform, "SETTINGS", 54, Gold, FontStyle.Bold, TextAnchor.MiddleCenter, 72f);
             Slider master = CreateSlider(card.transform, "MASTER VOLUME", saveData.settings.masterVolume, value =>
             {
                 saveData.settings.masterVolume = value;
+                bootstrap.ApplySettings();
+            });
+            CreateSlider(card.transform, "MUSIC VOLUME", saveData.settings.musicVolume, value =>
+            {
+                saveData.settings.musicVolume = value;
                 bootstrap.ApplySettings();
             });
             CreateSlider(card.transform, "SFX VOLUME", saveData.settings.sfxVolume, value =>
@@ -203,9 +208,10 @@ namespace Crownfall
             bossFill.fillAmount = 1f;
         }
 
-        public void UpdateBoss(float ratio)
+        public void UpdateBoss(float ratio, int phase)
         {
             bossFill.fillAmount = Mathf.Clamp01(ratio);
+            bossName.text = $"THE USURPER    PHASE {Mathf.Clamp(phase, 1, 2)}";
         }
 
         public void HideBoss() => bossGroup.SetActive(false);
@@ -275,15 +281,19 @@ namespace Crownfall
         public void ShowResults(bool victory, RunResult result)
         {
             GameObject panel = BeginScreen(victory ? "Victory" : "Defeat", victory ? new Color(0.025f, 0.09f, 0.1f, 1f) : new Color(0.12f, 0.025f, 0.025f, 1f));
-            GameObject card = CenterCard(panel.transform, "Results Card", new Vector2(980f, 790f));
-            AddVerticalLayout(card, 16f, new RectOffset(90, 90, 55, 55));
+            GameObject card = CenterCard(panel.transform, "Results Card", new Vector2(1040f, 930f));
+            AddVerticalLayout(card, 12f, new RectOffset(90, 90, 42, 42));
             CreateText(card.transform, victory ? "THE CROWN ENDURES" : "THE CROWN HAS FALLEN", 54, victory ? Gold : new Color(1f, 0.45f, 0.4f), FontStyle.Bold, TextAnchor.MiddleCenter, 80f);
             CreateText(card.transform, result.Message, 25, Paper, FontStyle.Italic, TextAnchor.MiddleCenter, 70f);
             CreateText(card.transform,
-                $"SEED  {result.Seed}\nTIME  {FormatTime(result.DurationSeconds)}\nENEMIES DEFEATED  {result.EnemiesDefeated}\nENCOUNTERS CLEARED  {result.EncountersCleared}\nSCORE  {result.Score}",
-                27, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter, 250f);
-            Button retry = CreateButton(card.transform, "RUN THIS SEED AGAIN", () => bootstrap.StartNewRun(result.Seed), true);
+                $"SEED  {result.Seed}\nTIME  {FormatTime(result.DurationSeconds)}\nENEMIES DEFEATED  {result.EnemiesDefeated}\nWAVES CLEARED  {result.EncountersCleared}\nSCORE  {result.Score}",
+                27, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter, 220f);
+            Button retry = CreateButton(card.transform, "PLAY AGAIN", bootstrap.PlayAgain, true);
+            CreateButton(card.transform, "RUN THIS SEED AGAIN", () => bootstrap.StartNewRun(result.Seed), true);
             CreateButton(card.transform, "RETURN TO TITLE", bootstrap.ReturnToTitle, false);
+            CreateButton(card.transform, "VIEW SOURCE ON GITHUB", bootstrap.OpenSourceRepository, false);
+            CreateText(card.transform, "A Unity portfolio project by Pedro Martins Costa de Souza", 18,
+                new Color(1f, 1f, 1f, 0.55f), FontStyle.Italic, TextAnchor.MiddleCenter, 32f);
             Activate(panel, retry.gameObject);
         }
 
@@ -301,7 +311,7 @@ namespace Crownfall
             GameObject card = CenterCard(panel.transform, "Seed Card", new Vector2(780f, 520f));
             AddVerticalLayout(card, 22f, new RectOffset(90, 90, 60, 60));
             CreateText(card.transform, "SEEDED RUN", 52, Gold, FontStyle.Bold, TextAnchor.MiddleCenter, 70f);
-            CreateText(card.transform, "Enter any whole number. The same seed recreates routes, arenas, encounters, and boon offers.", 22, Paper, FontStyle.Normal, TextAnchor.MiddleCenter, 100f);
+            CreateText(card.transform, "Enter any whole number. The same seed recreates the arena, five waves, elite variation, and boon offers.", 22, Paper, FontStyle.Normal, TextAnchor.MiddleCenter, 100f);
             InputField input = CreateInputField(card.transform, saveData.lastSeed == 0 ? DateTime.UtcNow.Ticks.GetHashCode().ToString() : saveData.lastSeed.ToString());
             Button start = CreateButton(card.transform, "BEGIN", () =>
             {

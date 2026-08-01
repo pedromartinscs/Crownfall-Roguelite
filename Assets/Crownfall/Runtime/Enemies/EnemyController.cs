@@ -219,11 +219,11 @@ namespace Crownfall
             if (direction.sqrMagnitude > 0.05f)
             {
                 body.MovePosition(body.position + (direction * moveSpeed * Time.fixedDeltaTime));
-                visual.Play(TinySwordsAnimationId.Run);
+                visual.PlayLoop(TinySwordsAnimationId.Run);
             }
             else
             {
-                visual.Play(TinySwordsAnimationId.Idle);
+                visual.PlayLoop(TinySwordsAnimationId.Idle);
             }
         }
 
@@ -251,7 +251,7 @@ namespace Crownfall
                 case EnemyDecision.Guard:
                     guardingUntil = Time.time + 0.75f;
                     attackReadyAt = guardingUntil + 0.25f;
-                    visual.Play(TinySwordsAnimationId.Guard);
+                    visual.PlayOneShot(TinySwordsAnimationId.Guard);
                     desiredMovement = Vector2.zero;
                     break;
                 case EnemyDecision.Telegraph:
@@ -284,7 +284,7 @@ namespace Crownfall
             desiredMovement = Vector2.zero;
             Vector2 direction = (player.Position - Position).normalized;
             CrownfallEffects.CreateTelegraph(Position, direction, 1.55f, 0.5f, 0.52f, Color.red);
-            visual.Play(TinySwordsAnimationId.Attack1);
+            visual.Replay(TinySwordsAnimationId.Attack1);
             yield return new WaitForSeconds(0.48f);
             if (player != null && player.IsAlive && Vector2.Distance(Position, player.Position) <= 1.7f)
             {
@@ -301,7 +301,7 @@ namespace Crownfall
             acting = true;
             Vector2 direction = (player.Position - Position).normalized;
             CrownfallEffects.CreateTelegraph(Position, direction, 8f, 0.16f, 0.78f, new Color(1f, 0.28f, 0.18f));
-            visual.Play(TinySwordsAnimationId.Shoot);
+            visual.Replay(TinySwordsAnimationId.Shoot);
             yield return new WaitForSeconds(0.68f);
             if (player != null && HasLineOfSight(player.Position))
             {
@@ -325,7 +325,7 @@ namespace Crownfall
             acting = true;
             Vector2 direction = (player.Position - Position).normalized;
             CrownfallEffects.CreateTelegraph(Position, direction, 6.5f, 0.48f, 0.85f, new Color(1f, 0.22f, 0.12f));
-            visual.Play(TinySwordsAnimationId.DirectionalAttack);
+            visual.Replay(TinySwordsAnimationId.DirectionalAttack);
             yield return new WaitForSeconds(0.76f);
             float elapsed = 0f;
             bool hit = false;
@@ -359,7 +359,7 @@ namespace Crownfall
         {
             acting = true;
             healsRemaining--;
-            visual.Play(TinySwordsAnimationId.Heal);
+            visual.Replay(TinySwordsAnimationId.Heal);
             CrownfallEffects.CreateTelegraph(Position, (ally.Position - Position).normalized, Vector2.Distance(Position, ally.Position), 0.22f, 1.15f, Color.green);
             yield return new WaitForSeconds(0.9f);
             if (ally != null && ally.IsAlive && Vector2.Distance(Position, ally.Position) <= 7.5f)
@@ -400,7 +400,7 @@ namespace Crownfall
         {
             Vector2 direction = (player.Position - Position).normalized;
             CrownfallEffects.CreateTelegraph(Position, direction, 9f, 0.72f, phaseTwo ? 0.58f : 0.85f, Color.red);
-            visual.Play(TinySwordsAnimationId.DirectionalAttack);
+            visual.Replay(TinySwordsAnimationId.DirectionalAttack);
             yield return new WaitForSeconds(phaseTwo ? 0.5f : 0.76f);
             float elapsed = 0f;
             bool hit = false;
@@ -420,7 +420,7 @@ namespace Crownfall
 
         private IEnumerator BossShockwave()
         {
-            visual.Play(TinySwordsAnimationId.Attack1);
+            visual.Replay(TinySwordsAnimationId.Attack1);
             CrownfallEffects.SpawnParticle(catalog, TinySwordsParticleId.Fire, Position, new Color(1f, 0.22f, 0.12f), 1.25f, 1f);
             CrownfallEffects.CreateTelegraph(Position, Vector2.right, phaseTwo ? 4.8f : 3.8f, phaseTwo ? 6.4f : 5.2f, 0.95f, new Color(1f, 0.18f, 0.1f));
             yield return new WaitForSeconds(0.88f);

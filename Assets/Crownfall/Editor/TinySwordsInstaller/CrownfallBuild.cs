@@ -25,6 +25,7 @@ namespace Crownfall.Editor.Build
 
         public static BuildReport BuildWindows()
         {
+            CrownfallAudioSetup.ConfigureAndValidateOrThrow();
             TinySwordsValidationReport sources = TinySwordsInstaller.ValidateSources();
             if (!sources.IsValid)
             {

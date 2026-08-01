@@ -9,8 +9,12 @@ namespace Crownfall
         private SpriteRenderer spriteRenderer;
         private SpriteRenderer shadowRenderer;
         private Color baseColor = Color.white;
+        private TinySwordsAnimationId? currentAnimation;
+        private bool currentIsLoop;
 
         public SpriteRenderer Renderer => spriteRenderer;
+        public TinySwordsAnimationId? CurrentAnimation => currentAnimation;
+        public int AnimatorPlayRequests { get; private set; }
 
         public void Initialize(Sprite shadowSprite, Color tint, bool elite)
         {
@@ -33,7 +37,27 @@ namespace Crownfall
             }
         }
 
-        public void Play(TinySwordsAnimationId animationId, float normalizedTime = 0f)
+        public bool PlayLoop(TinySwordsAnimationId animationId)
+        {
+            if (currentIsLoop && currentAnimation == animationId)
+            {
+                return false;
+            }
+            PlayState(animationId, 0f, true);
+            return true;
+        }
+
+        public void PlayOneShot(TinySwordsAnimationId animationId)
+        {
+            PlayState(animationId, 0f, false);
+        }
+
+        public void Replay(TinySwordsAnimationId animationId, float normalizedTime = 0f)
+        {
+            PlayState(animationId, normalizedTime, false);
+        }
+
+        private void PlayState(TinySwordsAnimationId animationId, float normalizedTime, bool loop)
         {
             if (animator == null)
             {
@@ -45,6 +69,9 @@ namespace Crownfall
                 _ => animationId.ToString()
             };
             animator.Play(state, 0, normalizedTime);
+            currentAnimation = animationId;
+            currentIsLoop = loop;
+            AnimatorPlayRequests++;
         }
 
         public void SetFacing(Vector2 direction)
@@ -78,6 +105,8 @@ namespace Crownfall
             {
                 animator.enabled = false;
             }
+            currentAnimation = null;
+            currentIsLoop = false;
             float duration = dramatic ? 1.25f : 0.65f;
             Vector3 startScale = transform.localScale;
             Vector3 startPosition = transform.position;

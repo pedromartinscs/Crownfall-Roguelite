@@ -7,35 +7,61 @@ namespace Crownfall
     public sealed class EncounterDirector : MonoBehaviour
     {
         private readonly List<EnemyController> enemies = new List<EnemyController>();
-        private readonly List<SiegeObjective> objectives = new List<SiegeObjective>();
         private readonly HashSet<EnemyController> attackSlots = new HashSet<EnemyController>();
         private TinySwordsCatalog catalog;
         private ArenaRuntime arena;
+        private GauntletPlan plan;
         private EncounterTracker tracker;
-        private DeterministicRandom random;
-        private int waveIndex;
-        private int totalWaves;
-        private float nextSurvivalWave;
         private bool completing;
         private bool disposed;
         private int bossReinforcementGroups;
         private int enemySequence;
+        private float encounterIntroDelay = 0.45f;
+        private float spawnInterval = 0.16f;
+        private float spawnRevealDelay = 0.28f;
+        private float waveClearedDelay = 1.15f;
+        private float nextWaveTitleDelay = 0.55f;
+        private float bossIntroDelay = 0.9f;
+        private static bool fastTimingsForTests;
 
         public GameBootstrap Bootstrap { get; private set; }
         public RunNode Node { get; private set; }
-        public float Difficulty => Node.Difficulty;
+        public float Difficulty => 1f + (Mathf.Max(0, CurrentWave - 1) * 0.08f);
         public bool IsComplete => tracker != null && tracker.IsComplete;
-        public string ObjectiveText { get; private set; } = string.Empty;
-        public string WaveText { get; private set; } = string.Empty;
+        public string ObjectiveText { get; private set; } = "DEFEAT THE OCCUPYING FORCES";
+        public string WaveText { get; private set; } = "WAVE 1 / 5";
         public EnemyController Boss { get; private set; }
         public IReadOnlyList<EnemyController> Enemies => enemies;
+        public int CurrentWave => tracker?.CurrentWave ?? 0;
+        public int PendingSpawns => tracker?.PendingSpawns ?? 0;
+        public int LivingHostiles => tracker?.LivingEnemies ?? 0;
+        public bool IsSpawnSequenceActive => tracker != null && tracker.WaveSpawnSequenceActive;
+        public bool IsInterWaveActive => tracker != null && tracker.InterWaveActive;
+        public bool CompletionCommitted => tracker != null && tracker.CompletionCommitted;
 
-        public static EncounterDirector Create(GameBootstrap bootstrap, TinySwordsCatalog catalog, ArenaRuntime arena, RunNode node)
+        public static EncounterDirector Create(
+            GameBootstrap bootstrap,
+            TinySwordsCatalog catalog,
+            ArenaRuntime arena,
+            RunNode node,
+            GauntletPlan gauntletPlan)
         {
-            var gameObject = new GameObject("Encounter - " + node.Encounter);
+            var gameObject = new GameObject("Five-Wave Gauntlet");
             EncounterDirector director = gameObject.AddComponent<EncounterDirector>();
-            director.Initialize(bootstrap, catalog, arena, node);
+            director.Initialize(bootstrap, catalog, arena, node, gauntletPlan);
             return director;
+        }
+
+        public static void SetFastTimingsForTests(bool enabled) => fastTimingsForTests = enabled;
+
+        public void UseFastTimingsForTests()
+        {
+            encounterIntroDelay = 0.01f;
+            spawnInterval = 0.01f;
+            spawnRevealDelay = 0.01f;
+            waveClearedDelay = 0.01f;
+            nextWaveTitleDelay = 0.01f;
+            bossIntroDelay = 0.01f;
         }
 
         public bool TryClaimAttackSlot(EnemyController enemy, bool claim)
@@ -45,7 +71,7 @@ namespace Crownfall
             {
                 return true;
             }
-            int limit = Node.Encounter == EncounterType.Boss ? 2 : Node.Elite ? 3 : 2;
+            int limit = CurrentWave == GauntletPlan.WaveCount ? 2 : CurrentWave >= 4 ? 3 : 2;
             if (attackSlots.Count >= limit)
             {
                 return false;
@@ -57,10 +83,7 @@ namespace Crownfall
             return true;
         }
 
-        public void ReleaseAttackSlot(EnemyController enemy)
-        {
-            attackSlots.Remove(enemy);
-        }
+        public void ReleaseAttackSlot(EnemyController enemy) => attackSlots.Remove(enemy);
 
         public void RegisterDevelopmentEnemy(EnemyController enemy)
         {
@@ -69,56 +92,64 @@ namespace Crownfall
                 return;
             }
             enemies.Add(enemy);
-            tracker.EnemySpawned();
+            tracker.EnemySpawnedOutsideWave();
         }
 
-        public Vector2 NavigationDirection(Vector2 from, Vector2 destination)
+        public void NotifyObjectiveDestroyed(SiegeObjective objective)
         {
-            return arena != null ? arena.NavigationDirection(from, destination) : (destination - from).normalized;
+            // Siege objectives are retained only for legacy developer tooling; the public gauntlet never creates them.
+            Bootstrap?.RegisterEnemyDefeat(120);
         }
+
+        public Vector2 NavigationDirection(Vector2 from, Vector2 destination) =>
+            arena != null ? arena.NavigationDirection(from, destination) : (destination - from).normalized;
 
         public int NextEnemySequence() => enemySequence++;
 
         public void NotifyEnemyRemoved(EnemyController enemy)
         {
-            if (disposed)
+            if (disposed || enemy == null)
             {
                 return;
             }
+            bool wasBoss = enemy.IsBoss;
             enemies.Remove(enemy);
             attackSlots.Remove(enemy);
-            tracker.EnemyRemoved();
-            if (Node.Encounter is EncounterType.Elimination or EncounterType.Boss && tracker.LivingEnemies == 0 && tracker.WavesRemaining > 0)
+            tracker.EnemyRemoved(wasBoss);
+            if (wasBoss)
             {
-                StartCoroutine(BeginNextWave(1.15f));
+                Boss = null;
+                CommitBossVictoryIfReady();
             }
-        }
-
-        public void NotifyObjectiveDestroyed(SiegeObjective objective)
-        {
-            if (disposed)
-            {
-                return;
-            }
-            objectives.Remove(objective);
-            tracker.ObjectiveDestroyed();
-            Bootstrap.RegisterEnemyDefeat(120);
         }
 
         public void SpawnBossReinforcements()
         {
-            if (disposed || bossReinforcementGroups >= 2 || enemies.Count >= 7)
+            if (disposed || completing || bossReinforcementGroups >= 2 || enemies.Count >= 7)
             {
                 return;
             }
             bossReinforcementGroups++;
             int count = bossReinforcementGroups == 1 ? 2 : 3;
+            tracker.ReserveAdditionalSpawns(count);
             for (int index = 0; index < count; index++)
             {
                 EnemyArchetype type = index == count - 1 ? EnemyArchetype.Monk : EnemyArchetype.Warrior;
-                StartCoroutine(SpawnEnemy(type, TinySwordsFaction.Black, false, arena.EnemySpawn(index + bossReinforcementGroups * 2), 0.45f + (index * 0.18f)));
+                StartCoroutine(SpawnReservedEnemy(
+                    new PlannedEnemy(type, TinySwordsFaction.Black),
+                    arena.EnemySpawn(index + bossReinforcementGroups * 2),
+                    0.45f + (index * 0.18f)));
             }
             Bootstrap.UI.Toast("BLACK GUARD REINFORCEMENTS", 1.8f);
+        }
+
+        public void ContinueAfterBoon()
+        {
+            if (disposed || tracker == null || !tracker.InterWaveActive)
+            {
+                return;
+            }
+            StartCoroutine(BeginFollowingWave());
         }
 
         public void ForceComplete()
@@ -129,66 +160,35 @@ namespace Crownfall
             }
             StopAllCoroutines();
             tracker.ForceComplete();
-            for (int index = enemies.Count - 1; index >= 0; index--)
-            {
-                if (enemies[index] != null)
-                {
-                    Destroy(enemies[index].gameObject);
-                }
-            }
-            enemies.Clear();
-            for (int index = objectives.Count - 1; index >= 0; index--)
-            {
-                if (objectives[index] != null)
-                {
-                    Destroy(objectives[index].gameObject);
-                }
-            }
-            objectives.Clear();
+            CleanupHostilesAndProjectiles();
         }
 
         public void DisposeEncounter()
         {
             disposed = true;
             StopAllCoroutines();
-            for (int index = enemies.Count - 1; index >= 0; index--)
-            {
-                if (enemies[index] != null)
-                {
-                    Destroy(enemies[index].gameObject);
-                }
-            }
-            for (int index = objectives.Count - 1; index >= 0; index--)
-            {
-                if (objectives[index] != null)
-                {
-                    Destroy(objectives[index].gameObject);
-                }
-            }
-            enemies.Clear();
-            objectives.Clear();
+            CleanupHostilesAndProjectiles();
             attackSlots.Clear();
             Destroy(gameObject);
         }
 
-        private void Initialize(GameBootstrap bootstrap, TinySwordsCatalog tinySwordsCatalog, ArenaRuntime arenaRuntime, RunNode node)
+        private void Initialize(
+            GameBootstrap bootstrap,
+            TinySwordsCatalog tinySwordsCatalog,
+            ArenaRuntime arenaRuntime,
+            RunNode node,
+            GauntletPlan gauntletPlan)
         {
             Bootstrap = bootstrap;
             catalog = tinySwordsCatalog;
             arena = arenaRuntime;
             Node = node;
-            random = new DeterministicRandom(node.EncounterSeed);
-            totalWaves = node.Encounter switch
+            plan = gauntletPlan;
+            tracker = new EncounterTracker();
+            if (fastTimingsForTests)
             {
-                EncounterType.Elimination => node.Elite ? 3 : 2,
-                EncounterType.Siege => 2,
-                EncounterType.Survival => 5,
-                _ => 1
-            };
-            int objectivesRequired = node.Encounter == EncounterType.Siege ? (node.Step >= 4 ? 2 : 1) : 0;
-            float survival = node.Encounter == EncounterType.Survival ? 62f + (node.Step * 2f) : 0f;
-            tracker = new EncounterTracker(node.Encounter, totalWaves, objectivesRequired, survival);
-            ConfigureObjectiveText();
+                UseFastTimingsForTests();
+            }
             StartCoroutine(StartEncounter());
         }
 
@@ -198,211 +198,190 @@ namespace Crownfall
             {
                 return;
             }
-            tracker.Tick(Time.deltaTime);
-            if (Node.Encounter == EncounterType.Survival && Time.time >= nextSurvivalWave && tracker.SurvivalRemaining > 0f)
-            {
-                nextSurvivalWave = Time.time + Mathf.Max(8f, 13f - (Node.Step * 0.35f));
-                if (waveIndex < totalWaves)
-                {
-                    StartCoroutine(BeginNextWave(0f));
-                }
-            }
-            PruneUnexpectedlyDestroyedEntities();
+            PruneUnexpectedlyDestroyedEnemies();
             UpdateStatusText();
             if (Boss != null)
             {
-                Bootstrap.UI.UpdateBoss(Boss.HealthRatio);
+                Bootstrap.UI.UpdateBoss(Boss.HealthRatio, Boss.BossPhase);
             }
             if (tracker.IsComplete && !completing)
             {
                 StartCoroutine(CompleteEncounter());
             }
+            else if (tracker.CanClearWave && CurrentWave < GauntletPlan.WaveCount && tracker.TryBeginInterWave())
+            {
+                StartCoroutine(PresentInterWave());
+            }
         }
 
         private IEnumerator StartEncounter()
         {
-            yield return new WaitForSeconds(0.45f);
-            Bootstrap.UI.Toast(Node.Elite ? "ELITE ENCOUNTER" : Node.Encounter.ToString().ToUpperInvariant(), 1.5f);
-            if (Node.Encounter == EncounterType.Siege)
+            yield return new WaitForSeconds(encounterIntroDelay);
+            Bootstrap.Audio.PlayMusic(CrownfallMusic.Gauntlet);
+            yield return SpawnWave(plan.Waves[0]);
+        }
+
+        private IEnumerator SpawnWave(WaveDefinition wave)
+        {
+            if (disposed)
             {
-                int objectiveCount = Node.Step >= 4 ? 2 : 1;
-                TinySwordsFaction faction = PrimaryFaction();
-                for (int index = 0; index < objectiveCount; index++)
-                {
-                    SiegeObjective objective = SiegeObjective.Create(this, catalog, faction, arena.ObjectiveSpawn(index), Difficulty);
-                    if (objective != null)
-                    {
-                        objectives.Add(objective);
-                        CrownfallEffects.SpawnParticle(catalog, TinySwordsParticleId.Fire, objective.Position + Vector2.up * 0.4f, new Color(1f, 0.42f, 0.12f), 0.8f, 1f);
-                    }
-                }
-                yield return BeginNextWave(0.45f);
+                yield break;
             }
-            else if (Node.Encounter == EncounterType.Boss)
+            tracker.BeginWave(wave.Number, wave.Enemies.Count, wave.IsBoss);
+            WaveText = $"WAVE {wave.Number} / {GauntletPlan.WaveCount}";
+            ObjectiveText = wave.IsBoss ? "DEFEAT THE USURPER" : "DEFEAT ALL HOSTILES";
+
+            if (wave.IsBoss)
             {
+                Bootstrap.Audio.PlayMusic(CrownfallMusic.Boss);
                 Bootstrap.UI.ShowBoss("THE USURPER");
-                Bootstrap.UI.Toast("THE USURPER — OATHBREAKER OF THE BLACK KEEP", 2.8f);
-                yield return new WaitForSeconds(1.2f);
-                tracker.WaveStarted();
-                yield return SpawnEnemy(EnemyArchetype.Usurper, TinySwordsFaction.Black, true, arena.ObjectiveSpawn(0), 0f);
+                Bootstrap.UI.Toast("THE USURPER — OATHBREAKER", 2.4f);
+                yield return new WaitForSeconds(bossIntroDelay);
             }
             else
             {
-                nextSurvivalWave = Time.time + 12f;
-                yield return BeginNextWave(0.25f);
+                Bootstrap.UI.Toast($"WAVE {wave.Number} — {wave.Title}", 1.6f);
+            }
+            Bootstrap.Audio.Play(CrownfallSound.WaveStart);
+
+            for (int index = 0; index < wave.Enemies.Count; index++)
+            {
+                yield return SpawnReservedEnemy(wave.Enemies[index], arena.EnemySpawn(index + (wave.Number * 2)),
+                    index == 0 ? 0f : spawnInterval);
+            }
+            tracker.FinishWaveSpawnSequence();
+            if (wave.IsBoss && Boss == null)
+            {
+                tracker.EnemyRemoved(true);
+                CommitBossVictoryIfReady();
             }
         }
 
-        private IEnumerator BeginNextWave(float delay)
+        private IEnumerator SpawnReservedEnemy(PlannedEnemy planned, Vector2 spawn, float delay)
         {
-            if (disposed || tracker.WavesRemaining <= 0)
+            if (delay > 0f)
             {
+                yield return new WaitForSeconds(delay);
+            }
+            if (disposed || tracker.CompletionCommitted)
+            {
+                tracker.ResolveSpawn(false);
                 yield break;
             }
-            yield return new WaitForSeconds(delay);
-            if (disposed)
+            CrownfallEffects.SpawnParticle(catalog, TinySwordsParticleId.Dust, spawn,
+                planned.Elite ? new Color(1f, 0.68f, 0.16f) : Color.white, planned.Elite ? 1.15f : 0.72f, 0.7f);
+            if (spawnRevealDelay > 0f)
             {
+                yield return new WaitForSeconds(spawnRevealDelay);
+            }
+            if (disposed || tracker.CompletionCommitted)
+            {
+                tracker.ResolveSpawn(false);
                 yield break;
             }
-            tracker.WaveStarted();
-            waveIndex++;
-            int count = Mathf.Clamp(2 + Node.Step / 2 + waveIndex + (Node.Elite ? 1 : 0), 3, 8);
-            for (int index = 0; index < count; index++)
-            {
-                EnemyArchetype archetype = SelectArchetype(index, waveIndex);
-                TinySwordsFaction faction = SelectFaction(index);
-                bool elite = Node.Elite && index == 0;
-                Vector2 spawn = arena.EnemySpawn(index + (waveIndex * 2));
-                StartCoroutine(SpawnEnemy(archetype, faction, elite, spawn, index * 0.16f));
-            }
-            WaveText = $"WAVE {waveIndex} / {totalWaves}";
-        }
-
-        private IEnumerator SpawnEnemy(EnemyArchetype archetype, TinySwordsFaction faction, bool elite, Vector2 spawn, float delay)
-        {
-            yield return new WaitForSeconds(delay);
-            if (disposed)
-            {
-                yield break;
-            }
-            CrownfallEffects.SpawnParticle(catalog, TinySwordsParticleId.Dust, spawn, elite ? new Color(1f, 0.68f, 0.16f) : Color.white, elite ? 1.15f : 0.72f, 0.7f);
-            yield return new WaitForSeconds(0.28f);
-            if (disposed)
-            {
-                yield break;
-            }
-            EnemyController enemy = EnemyController.Create(Bootstrap, this, catalog, archetype, faction, elite, spawn, Difficulty);
-            if (enemy != null)
+            EnemyController enemy = EnemyController.Create(Bootstrap, this, catalog, planned.Archetype, planned.Faction,
+                planned.Elite, spawn, Difficulty);
+            bool spawned = enemy != null;
+            if (spawned)
             {
                 enemies.Add(enemy);
-                tracker.EnemySpawned();
                 if (enemy.IsBoss)
                 {
                     Boss = enemy;
                 }
             }
-        }
-
-        private EnemyArchetype SelectArchetype(int index, int wave)
-        {
-            if (wave == 1 && index == 0)
+            else
             {
-                return EnemyArchetype.Warrior;
+                Debug.LogError($"Crownfall handled a failed {planned.Archetype} creation in wave {CurrentWave}.");
             }
-            int available = Node.Step < 2 ? 2 : Node.Step < 4 ? 3 : 4;
-            int value = random.Range(0, available);
-            return value switch
-            {
-                1 => EnemyArchetype.Archer,
-                2 => EnemyArchetype.Lancer,
-                3 => EnemyArchetype.Monk,
-                _ => EnemyArchetype.Warrior
-            };
+            tracker.ResolveSpawn(spawned);
         }
 
-        private TinySwordsFaction SelectFaction(int index)
+        private IEnumerator PresentInterWave()
         {
-            return Node.Region switch
+            Bootstrap.Audio.Play(CrownfallSound.WaveClear);
+            Bootstrap.UI.Toast("WAVE CLEARED", waveClearedDelay);
+            Bootstrap.Player?.Heal(Bootstrap.Player.MaxHealth * 0.12f);
+            yield return new WaitForSeconds(waveClearedDelay);
+            if (!disposed)
             {
-                CrownfallRegion.OccupiedMeadows => TinySwordsFaction.Red,
-                CrownfallRegion.RiverFortifications => (index + waveIndex) % 2 == 0 ? TinySwordsFaction.Red : TinySwordsFaction.Purple,
-                _ => index % 3 == 0 ? TinySwordsFaction.Purple : TinySwordsFaction.Black
-            };
-        }
-
-        private TinySwordsFaction PrimaryFaction()
-        {
-            return Node.Region switch
-            {
-                CrownfallRegion.OccupiedMeadows => TinySwordsFaction.Red,
-                CrownfallRegion.RiverFortifications => TinySwordsFaction.Purple,
-                _ => TinySwordsFaction.Black
-            };
-        }
-
-        private void ConfigureObjectiveText()
-        {
-            ObjectiveText = Node.Encounter switch
-            {
-                EncounterType.Elimination => "DEFEAT ALL OCCUPYING FORCES",
-                EncounterType.Siege => "DESTROY THE ENEMY BARRACKS",
-                EncounterType.Survival => "HOLD THE GROUND UNTIL RELIEF ARRIVES",
-                _ => "DEFEAT THE USURPER"
-            };
-        }
-
-        private void UpdateStatusText()
-        {
-            WaveText = Node.Encounter switch
-            {
-                EncounterType.Survival => $"TIME {Mathf.CeilToInt(tracker.SurvivalRemaining)}    HOSTILES {tracker.LivingEnemies}",
-                EncounterType.Siege => $"BARRACKS {tracker.ObjectivesRemaining}    DEFENDERS {tracker.LivingEnemies}",
-                EncounterType.Boss => Boss == null ? "THE BLACK GUARD APPROACHES" : $"PHASE {Boss.BossPhase}",
-                _ => $"WAVE {Mathf.Max(1, waveIndex)} / {totalWaves}    HOSTILES {tracker.LivingEnemies}"
-            };
-        }
-
-        private void PruneUnexpectedlyDestroyedEntities()
-        {
-            for (int index = enemies.Count - 1; index >= 0; index--)
-            {
-                if (enemies[index] == null)
-                {
-                    enemies.RemoveAt(index);
-                    tracker.EnemyRemoved();
-                }
+                Bootstrap.BeginInterWaveBoon(CurrentWave);
             }
-            for (int index = objectives.Count - 1; index >= 0; index--)
+        }
+
+        private IEnumerator BeginFollowingWave()
+        {
+            int nextWave = CurrentWave + 1;
+            Bootstrap.ResumeAfterBoon();
+            Bootstrap.UI.Toast($"WAVE {nextWave} — {plan.Waves[nextWave - 1].Title}", 1.2f);
+            yield return new WaitForSeconds(nextWaveTitleDelay);
+            tracker.FinishInterWave();
+            yield return SpawnWave(plan.Waves[nextWave - 1]);
+        }
+
+        private void CommitBossVictoryIfReady()
+        {
+            if (!tracker.TryCommitBossVictory())
             {
-                if (objectives[index] == null)
-                {
-                    objectives.RemoveAt(index);
-                    tracker.ObjectiveDestroyed();
-                }
+                return;
             }
+            completing = true;
+            CleanupHostilesAndProjectiles();
+            Bootstrap.UI.HideBoss();
+            StartCoroutine(CompleteEncounter());
         }
 
         private IEnumerator CompleteEncounter()
         {
             completing = true;
-            if (Node.Encounter == EncounterType.Survival)
-            {
-                disposed = true;
-                for (int index = enemies.Count - 1; index >= 0; index--)
-                {
-                    if (enemies[index] != null)
-                    {
-                        Destroy(enemies[index].gameObject);
-                    }
-                }
-                enemies.Clear();
-            }
             Bootstrap.UI.HideBoss();
-            Bootstrap.UI.Toast("ENCOUNTER CLEARED", 1.5f);
-            yield return new WaitForSeconds(1.5f);
+            yield return new WaitForSeconds(0.65f);
             if (Bootstrap != null)
             {
                 Bootstrap.CompleteEncounter();
+            }
+        }
+
+        private void UpdateStatusText()
+        {
+            int hostiles = tracker.LivingEnemies + tracker.PendingSpawns;
+            WaveText = $"WAVE {Mathf.Max(1, CurrentWave)} / {GauntletPlan.WaveCount}    HOSTILES {hostiles}";
+        }
+
+        private void PruneUnexpectedlyDestroyedEnemies()
+        {
+            for (int index = enemies.Count - 1; index >= 0; index--)
+            {
+                if (enemies[index] != null)
+                {
+                    continue;
+                }
+                enemies.RemoveAt(index);
+                bool lostBoss = CurrentWave == GauntletPlan.WaveCount && tracker.FinalBossActive && Boss == null;
+                tracker.EnemyRemoved(lostBoss);
+                if (lostBoss)
+                {
+                    CommitBossVictoryIfReady();
+                }
+            }
+        }
+
+        private void CleanupHostilesAndProjectiles()
+        {
+            for (int index = enemies.Count - 1; index >= 0; index--)
+            {
+                if (enemies[index] != null)
+                {
+                    Destroy(enemies[index].gameObject);
+                }
+            }
+            enemies.Clear();
+            foreach (Projectile projectile in FindObjectsByType<Projectile>())
+            {
+                if (projectile != null)
+                {
+                    Destroy(projectile.gameObject);
+                }
             }
         }
     }
