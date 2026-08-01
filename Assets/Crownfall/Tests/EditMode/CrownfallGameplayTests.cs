@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Crownfall.Editor;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -9,25 +10,38 @@ namespace Crownfall.Tests
     public sealed class CrownfallGameplayTests
     {
         [Test]
-        public void RunPlan_SameSeedProducesIdenticalRoutes()
+        public void GauntletPlan_SameSeedProducesIdenticalFiveWaveComposition()
         {
-            RunPlan first = RunPlan.Create(314159);
-            RunPlan second = RunPlan.Create(314159);
-            Assert.That(first.Steps.Count, Is.EqualTo(9));
-            for (int index = 0; index < first.Steps.Count; index++)
+            GauntletPlan first = GauntletPlan.Create(314159);
+            GauntletPlan second = GauntletPlan.Create(314159);
+            Assert.That(first.Waves.Count, Is.EqualTo(5));
+            for (int index = 0; index < first.Waves.Count; index++)
             {
-                Assert.That(first.Steps[index].Primary, Is.EqualTo(second.Steps[index].Primary));
-                Assert.That(first.Steps[index].Alternate, Is.EqualTo(second.Steps[index].Alternate));
+                Assert.That(first.Waves[index].Number, Is.EqualTo(index + 1));
+                Assert.That(first.Waves[index].Enemies, Is.EqualTo(second.Waves[index].Enemies));
             }
         }
 
         [Test]
-        public void RunPlan_ContainsThreeRegionsEliteAndBoss()
+        public void GauntletPlan_EscalatesAndAlwaysEndsWithUsurper()
         {
-            RunPlan plan = RunPlan.Create(9);
-            Assert.That(plan.Steps.Select(value => value.Primary.Region).Distinct().Count(), Is.EqualTo(3));
-            Assert.That(plan.Steps.Any(value => value.Primary.Elite), Is.True);
-            Assert.That(plan.Steps[^1].Primary.Encounter, Is.EqualTo(EncounterType.Boss));
+            GauntletPlan plan = GauntletPlan.Create(9);
+            Assert.That(plan.Waves[0].Enemies.All(value => value.Archetype == EnemyArchetype.Warrior), Is.True);
+            Assert.That(plan.Waves[1].Enemies.Any(value => value.Archetype == EnemyArchetype.Archer), Is.True);
+            Assert.That(plan.Waves[2].Enemies.Any(value => value.Archetype == EnemyArchetype.Lancer), Is.True);
+            Assert.That(plan.Waves[3].Enemies.Any(value => value.Archetype == EnemyArchetype.Monk), Is.True);
+            Assert.That(plan.Waves[3].Enemies.Count(value => value.Elite), Is.EqualTo(1));
+            Assert.That(plan.Waves[4].IsBoss, Is.True);
+            Assert.That(plan.Waves[4].Enemies.Single().Archetype, Is.EqualTo(EnemyArchetype.Usurper));
+        }
+
+        [Test]
+        public void RunPlan_UsesOneArenaAndNeverOffersRouteChoice()
+        {
+            RunPlan plan = RunPlan.Create(91);
+            Assert.That(plan.Steps.Count, Is.EqualTo(1));
+            Assert.That(plan.Steps[0].HasChoice, Is.False);
+            Assert.That(plan.Gauntlet.Waves.Count, Is.EqualTo(GauntletPlan.WaveCount));
         }
 
         [Test]
@@ -50,6 +64,13 @@ namespace Crownfall.Tests
                 Assert.That(arena.IsWalkable(arena.PlayerSpawn), Is.True);
                 Assert.That(arena.EnemySpawns.All(arena.IsWalkable), Is.True);
                 Assert.That(arena.ObjectiveSpawns.All(arena.IsWalkable), Is.True);
+                for (int y = 1; y < arena.Height - 1; y++)
+                {
+                    for (int x = 1; x < arena.Width - 1; x++)
+                    {
+                        Assert.That(arena.GetCell(x, y), Is.Not.EqualTo(ArenaCellType.Water));
+                    }
+                }
             }
         }
 
@@ -169,6 +190,26 @@ namespace Crownfall.Tests
         }
 
         [Test]
+        public void SaveData_VersionTwoMigratesMusicVolumeWithoutDiscardingProgress()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "crownfall-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var service = new CrownfallSaveService(directory);
+                File.WriteAllText(service.SavePath, "{\"version\":2,\"runsCompleted\":4,\"settings\":{\"masterVolume\":0.4,\"sfxVolume\":0.6,\"screenShake\":0.2}}");
+                CrownfallSaveData loaded = service.Load();
+                Assert.That(loaded.version, Is.EqualTo(CrownfallSaveData.CurrentVersion));
+                Assert.That(loaded.runsCompleted, Is.EqualTo(4));
+                Assert.That(loaded.settings.musicVolume, Is.EqualTo(0.75f).Within(0.001f));
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
         public void EnemyDecisions_DistinguishAllFourArchetypes()
         {
             Assert.That(EnemyDecisionModel.Evaluate(EnemyArchetype.Warrior, 5f, true, false, true, 1f), Is.EqualTo(EnemyDecision.Pursue));
@@ -178,23 +219,98 @@ namespace Crownfall.Tests
         }
 
         [Test]
-        public void EncounterTracker_CompletionRulesCannotSoftLock()
+        public void EncounterTracker_PendingSpawnsPreventPrematureClear()
         {
-            var elimination = new EncounterTracker(EncounterType.Elimination, 1, 0, 0f);
-            elimination.WaveStarted();
-            elimination.EnemySpawned();
-            elimination.EnemyRemoved();
-            Assert.That(elimination.IsComplete, Is.True);
+            var tracker = new EncounterTracker();
+            tracker.BeginWave(3, 2, false);
+            Assert.That(tracker.CanClearWave, Is.False);
+            tracker.ResolveSpawn(true);
+            tracker.FinishWaveSpawnSequence();
+            Assert.That(tracker.PendingSpawns, Is.EqualTo(1));
+            Assert.That(tracker.CanClearWave, Is.False);
+            tracker.ResolveSpawn(false);
+            tracker.EnemyRemoved();
+            Assert.That(tracker.CanClearWave, Is.True);
+        }
 
-            var siege = new EncounterTracker(EncounterType.Siege, 2, 1, 0f);
-            siege.EnemySpawned();
-            siege.ObjectiveDestroyed();
-            Assert.That(siege.IsComplete, Is.True);
+        [Test]
+        public void EncounterTracker_OnlyOneInterWaveTransitionCanBeClaimed()
+        {
+            var tracker = new EncounterTracker();
+            tracker.BeginWave(1, 1, false);
+            tracker.ResolveSpawn(true);
+            tracker.FinishWaveSpawnSequence();
+            tracker.EnemyRemoved();
+            Assert.That(tracker.TryBeginInterWave(), Is.True);
+            Assert.That(tracker.TryBeginInterWave(), Is.False);
+        }
 
-            var survival = new EncounterTracker(EncounterType.Survival, 3, 0, 1f);
-            survival.EnemySpawned();
-            survival.Tick(1f);
-            Assert.That(survival.IsComplete, Is.True);
+        [Test]
+        public void EncounterTracker_FailedCreationAndUnexpectedDestructionDoNotSoftLock()
+        {
+            var failed = new EncounterTracker();
+            failed.BeginWave(2, 1, false);
+            failed.ResolveSpawn(false);
+            failed.FinishWaveSpawnSequence();
+            Assert.That(failed.CanClearWave, Is.True);
+
+            var destroyed = new EncounterTracker();
+            destroyed.BeginWave(3, 1, false);
+            destroyed.ResolveSpawn(true);
+            destroyed.FinishWaveSpawnSequence();
+            destroyed.EnemyRemoved();
+            Assert.That(destroyed.CanClearWave, Is.True);
+        }
+
+        [Test]
+        public void EncounterTracker_BossDeathCommitsVictoryOnce()
+        {
+            var tracker = new EncounterTracker();
+            tracker.BeginWave(5, 1, true);
+            tracker.ResolveSpawn(true);
+            tracker.FinishWaveSpawnSequence();
+            tracker.EnemyRemoved(true);
+            Assert.That(tracker.TryCommitBossVictory(), Is.True);
+            Assert.That(tracker.TryCommitBossVictory(), Is.False);
+            Assert.That(tracker.IsComplete, Is.True);
+        }
+
+        [Test]
+        public void UnitVisual_LoopRequestDoesNotRestartSameStateEveryFrame()
+        {
+            var gameObject = new GameObject("Visual Test", typeof(SpriteRenderer), typeof(Animator), typeof(UnitVisualController));
+            try
+            {
+                UnitVisualController visual = gameObject.GetComponent<UnitVisualController>();
+                visual.Initialize(null, Color.white, false);
+                Assert.That(visual.PlayLoop(TinySwordsAnimationId.Idle), Is.True);
+                Assert.That(visual.PlayLoop(TinySwordsAnimationId.Idle), Is.False);
+                Assert.That(visual.AnimatorPlayRequests, Is.EqualTo(1));
+                visual.Replay(TinySwordsAnimationId.Attack1);
+                Assert.That(visual.PlayLoop(TinySwordsAnimationId.Idle), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void AudioLibrary_ContainsEveryRequiredImportedMapping()
+        {
+            Assert.That(CrownfallAudioSetup.Validate(), Is.Empty);
+            CrownfallAudioLibrary library = UnityEditor.AssetDatabase.LoadAssetAtPath<CrownfallAudioLibrary>(CrownfallAudioSetup.LibraryPath);
+            Assert.That(library, Is.Not.Null);
+            foreach (CrownfallSound sound in new[]
+                     {
+                         CrownfallSound.PlayerAttack, CrownfallSound.Impact, CrownfallSound.Block, CrownfallSound.Dash,
+                         CrownfallSound.ArcherShot, CrownfallSound.Heal, CrownfallSound.PlayerDamage, CrownfallSound.EnemyDeath,
+                         CrownfallSound.WaveStart, CrownfallSound.WaveClear, CrownfallSound.Victory
+                     })
+            {
+                Assert.That(library.TryGetSound(sound, out AudioClip clip), Is.True, sound.ToString());
+                Assert.That(clip, Is.Not.Null);
+            }
         }
 
         [Test]
