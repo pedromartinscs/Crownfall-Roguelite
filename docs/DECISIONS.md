@@ -59,3 +59,19 @@ Decorative border colliders are not authoritative because their silhouettes can 
 ## D-015 - Four-point contextual boon progression
 
 The five-wave release grants exactly one boon point after waves 1-4. Standard active boons cap at Rank II, Phantom Dash and Royal Echo cap at Rank I, and Battle Mend is inactive because each inter-wave transition restores full current maximum health. Offers deterministically prioritize the latest incomplete selection, then another owned incomplete boon, then new choices using the run seed, offer index, and ordered choice history.
+
+## D-016 - Platform-specific persistence behind one schema
+
+Windows and Editor builds retain the existing atomic JSON file backend. WebGL uses a namespaced PlayerPrefs JSON value because the save is small and browser-close filesystem synchronization is less predictable. Both backends share serialization, version-2 migration, future-version rejection, malformed-data recovery, and defaults; saves are not transferred between platforms.
+
+## D-017 - Reversible WebGL audio import scope
+
+The authored WAV files and desktop importer settings are authoritative. WebGL builds temporarily change only long music to Compressed In Memory AAC, then restore Streaming Vorbis even when a build fails. SFX remain mono ADPCM/Decompress On Load. This avoids unsupported browser streaming without inflating all music to uncompressed memory or changing source files.
+
+## D-018 - Static-host-compatible WebGL release
+
+WebGL uses Unity 6's current WebGL rendering path, Gzip with decompression fallback, data caching, and full exception stack traces. A minimal custom template supplies responsive 16:9 sizing, black letterboxing, focus and scroll containment, and fullscreen without adding a service worker or marketing shell. Windows output and settings remain independent.
+
+## D-019 - Boss readability without balance changes
+
+Production-path tests prove melee, Crown Burst, health ratio, phase transition, post-transition damage, cleanup, and victory. The existing health and damage values remain unchanged. Current/max HP text supplements the red fill because a small valid hit against the wave-scaled health pool can be difficult to perceive.

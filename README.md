@@ -12,7 +12,7 @@
 - One connectivity-validated arena with readable lanes, clustered decoration, harmless animated sheep, and a continuous invisible physical perimeter.
 - Original Crownfall-owned menu, gauntlet, and boss music plus eleven imported combat/UI event sounds.
 - Independent master, music, and SFX volume; procedural fallback audio for unmapped or unavailable clips.
-- Keyboard/mouse and gamepad UI navigation, safe persistence migration, automated tests, and reproducible Windows x64 builds.
+- Keyboard/mouse and gamepad UI navigation, safe persistence migration, automated tests, and reproducible Windows x64 and desktop-browser WebGL builds.
 - New Run and Seeded Run. The seed reproduces arena layout, wave variations, elite selection, and boon offers.
 
 ## Controls
@@ -56,6 +56,8 @@ Portable PowerShell entry points locate the exact editor declared in `ProjectSet
 ./scripts/install-tiny-swords.ps1
 ./scripts/test.ps1
 ./scripts/build-windows.ps1
+./scripts/build-webgl.ps1
+./scripts/package-webgl.ps1
 ```
 
 Audio batch validation:
@@ -65,7 +67,9 @@ $unity = 'C:\Program Files\Unity\Hub\Editor\6000.4.0f1\Editor\Unity.exe'
 & $unity -batchmode -nographics -projectPath (Get-Location) -executeMethod Crownfall.Editor.CrownfallAudioSetup.ConfigureAndValidateBatch -logFile Logs/audio-configure.log
 ```
 
-The build command validates audio, installs and validates Tiny Swords, runs the project test wrapper, and creates ignored output at `Builds/Windows/Crownfall/Crownfall.exe`. Launch with `-crownfall-seed 12345` for deterministic standalone QA.
+The Windows build command validates audio, installs and validates Tiny Swords, runs the project test wrapper, and creates ignored output at `Builds/Windows/Crownfall/Crownfall.exe`. Launch with `-crownfall-seed 12345` for deterministic standalone QA.
+
+The WebGL command creates an itch.io-oriented release at `Builds/WebGL/Crownfall/index.html`. Package it with `scripts/package-webgl.ps1`, then serve it over HTTP with `scripts/serve-webgl.ps1`; do not test by opening `index.html` directly. WebGL targets desktop browsers at 60 FPS, hides the meaningless Quit action, preserves a responsive 16:9 canvas and fullscreen control, and stores the existing version-3 JSON schema in browser-local PlayerPrefs. See [the itch.io WebGL release guide](docs/ITCHIO_WEBGL_RELEASE.md).
 
 ## Architecture highlights
 

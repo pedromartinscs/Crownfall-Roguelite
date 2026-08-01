@@ -1,6 +1,6 @@
 # Crownfall status
 
-Current milestone: post-playtest stabilization on `codex/post-playtest-fixes`.
+Current milestone: first itch.io WebGL release on `codex/webgl-release`.
 
 - [x] Deterministic Tiny Swords installer and public/local artwork boundary.
 - [x] One connectivity-valid deterministic arena with no internal water cells.
@@ -14,18 +14,24 @@ Current milestone: post-playtest stabilization on `codex/post-playtest-fixes`.
 - [x] Tracked original menu/gauntlet/boss music and eleven mapped SFX with procedural fallback.
 - [x] Independent master/music/SFX settings and safe version-2 to version-3 migration.
 - [x] Natural full-run Play Mode coverage without `ForceComplete`.
+- [x] Production-path Usurper melee, Crown Burst, health UI, phase-two, cleanup, and victory coverage.
+- [x] Separate Windows and WebGL build pipelines with reversible platform settings.
+- [x] Browser-specific save, frame-rate, Quit, focus/audio, responsive template, packaging, and local HTTP tooling.
 
 ## Latest observed validation
 
 - Exact editor: Unity `6000.4.0f1` (`8cf496087c8f`).
 - Compile: exit `0`, no C# warning or error.
-- Edit Mode: 46/46 passed.
-- Play Mode: 9/9 passed; natural five-wave victory test passed in about 5.63 seconds without `ForceComplete` or tracker mutation.
+- Edit Mode: 54/54 passed.
+- Play Mode: 15/15 passed; natural five-wave victory still uses production accounting without `ForceComplete` or tracker mutation.
 - Installer: configured 410 source PNGs, generated 98 assets, validation passed.
 - Audio: 3 music clips and 11 imported SFX configured and validated.
 - Delete/reinstall: 99 non-metadata generated paths recreated with zero path differences; restored catalog validation passed.
 - Missing-pack simulation: public compile exit `0`; installer exit `1` with 43 actionable path/setup errors; all 410 ignored local PNGs restored.
-- Windows x64: 189 files, 206,641,425 bytes (197.07 MiB on disk); Unity build report 206,396,481 bytes.
+- Windows x64: 189 files, 206,643,379 bytes (197.07 MiB on disk); Unity build report 206,398,435 bytes.
 - Audio contribution: approximately 6 MiB in the build report (2.4 MiB boss, 2.2 MiB gauntlet, 1.3 MiB menu, plus short SFX).
 - Standalone: normal and `-crownfall-seed 12345` launches remained alive and responsive; Player.log reported seed `12345` with zero exception and zero error lines.
-- Safety: final worktree clean; no generated or Tiny Swords artwork tracked; Builds and Logs remain ignored.
+- WebGL Build Support: installed for the required Unity 6000.4.0f1 editor.
+- WebGL: 5 files, 28,727,600 extracted bytes; Gzip with decompression fallback and data caching. The ZIP is 28,188,997 bytes with `index.html` at its root.
+- Local HTTP/browser: all five final files returned HTTP 200. The automated release-candidate browser smoke loaded title, started a run, reached results, returned to title, and displayed controls; one harness pointer-lock denial and low-severity Unity audio/optional-upscaler warnings remain for manual uploaded-build review. The final rebuild additionally enables Unity's persistent-data autosynchronization and passed structural/HTTP validation.
+- Safety: no generated or Tiny Swords artwork is tracked; Builds, Releases, Logs, Library, Temp, Generated, and local third-party content remain ignored.

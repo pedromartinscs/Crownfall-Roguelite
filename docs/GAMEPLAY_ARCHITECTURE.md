@@ -35,10 +35,14 @@ All Tiny Swords artwork remains local and ignored. The installer creates units, 
 
 The versioned `CrownfallAudioLibrary` in `Resources` contains direct references only to tracked Crownfall-owned WAV assets. `CrownfallAudioService` owns two crossfaded looping music sources plus a ten-source SFX pool. Imported mappings are preferred; generated procedural fallbacks cover optional/unmapped events.
 
-`CrownfallAudioSetup` configures and validates importers through `AudioImporter`, creates/updates the library, reports exact missing paths, and is invoked by the Windows build pipeline.
+`CrownfallAudioSetup` configures and validates importers through `AudioImporter`, creates/updates the library, reports exact missing paths, and is invoked by both build pipelines. Desktop music remains Streaming/Vorbis. A WebGL build scope temporarily imports only the three music clips as Compressed In Memory/AAC at quality 0.65, then restores and reimports the exact desktop settings; short SFX are unchanged.
 
 ## Persistence and UI
 
-Save version 3 adds `musicVolume`. Version-2 data retains progress/settings and receives 0.75 music volume; malformed or future data returns safe defaults. The HUD reports objective, `WAVE X / 5`, hostiles, health, stamina, XP, seed, and boss phase/health. Victory offers fresh and same-seed replay plus the exact source URL.
+Save version 3 adds `musicVolume`. Version-2 data retains progress/settings and receives 0.75 music volume; malformed or future data returns safe defaults. `CrownfallSaveService` selects a file backend on Windows and in the Editor, while WebGL player builds store the same JSON and migration behavior under the namespaced PlayerPrefs key `com.crownfall-portfolio.crownfall.save.v3`. Browser storage is deliberately independent from the Windows save file.
+
+`CrownfallPlatform` centralizes the two intentional runtime differences: WebGL targets 60 FPS and omits Quit, while desktop remains at 120 FPS and retains it. Focus restoration asks the existing audio service to resume only its selected stopped music source, so repeated hooks cannot stack sources. The HUD reports objective, `WAVE X / 5`, hostiles, health, stamina, XP, seed, and boss phase/current/max health. Victory offers fresh and same-seed replay plus the exact source URL.
+
+The build layer keeps Windows and WebGL outputs separate. WebGL uses a small custom Unity template for a black responsive 16:9 frame, canvas focus, fullscreen, gameplay-key scroll suppression, and Unity persistent-data autosynchronization. Gzip output uses decompression fallback for static hosting, data caching is enabled, and release exceptions retain full stack traces.
 
 The five-wave boon catalog excludes Battle Mend, caps standard effects at Rank II, and keeps Phantom Dash/Royal Echo at Rank I. `BoonOfferContext` combines run seed, offer index, current build, most recent selection, and ordered history. Offers reserve the latest valid rank-up first, one other owned incomplete boon second, then deterministic unowned choices; maximized, inactive, and duplicate IDs are filtered. The UI distinguishes `NEW BOON` from `UPGRADE BOON`, and `GameBootstrap` validates the selected ID against the live offer and consumes each screen once.
