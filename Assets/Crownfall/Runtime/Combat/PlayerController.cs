@@ -15,6 +15,7 @@ namespace Crownfall
         private UnitVisualController visual;
         private Vector2 movement;
         private Vector2 aim = Vector2.right;
+        private float actorRadius;
         private bool attacking;
         private bool attackBuffered;
         private bool dashing;
@@ -67,6 +68,7 @@ namespace Crownfall
             CircleCollider2D collider = gameObject.AddComponent<CircleCollider2D>();
             collider.radius = 0.34f;
             collider.offset = new Vector2(0f, -0.27f);
+            actorRadius = collider.radius;
             visual = gameObject.AddComponent<UnitVisualController>();
             catalog.TryGetSprite(TinySwordsSpriteId.Shadow, out Sprite shadow);
             visual.Initialize(shadow, Color.white, false);
@@ -98,6 +100,17 @@ namespace Crownfall
         {
             combatant?.Heal(amount);
             CrownfallEffects.SpawnParticle(catalog, TinySwordsParticleId.WaterSplash, transform.position, new Color(0.45f, 1f, 0.6f), 0.8f);
+        }
+
+        public bool RestoreFullHealth()
+        {
+            if (combatant == null || !combatant.IsAlive)
+            {
+                return false;
+            }
+            combatant.Heal(combatant.MaxHealth);
+            CrownfallEffects.SpawnParticle(catalog, TinySwordsParticleId.WaterSplash, transform.position, new Color(0.45f, 1f, 0.6f), 0.8f);
+            return true;
         }
 
         public void IncreaseMaxHealth(float amount)
@@ -234,12 +247,13 @@ namespace Crownfall
 
         private void FixedUpdate()
         {
+            RecoverIfOutsideArena();
             if (body == null || dashing || attacking || combatant == null || combatant.IsGuardBroken)
             {
                 return;
             }
             float speed = combatant.IsGuarding ? 2.15f : 4.65f;
-            body.MovePosition(body.position + (movement * speed * Time.fixedDeltaTime));
+            MoveConstrained(body.position + (movement * speed * Time.fixedDeltaTime));
         }
 
         private IEnumerator AttackCombo()
@@ -343,7 +357,7 @@ namespace Crownfall
             while (elapsed < duration)
             {
                 elapsed += Time.fixedDeltaTime;
-                body.MovePosition(body.position + (direction.normalized * 9.5f * Time.fixedDeltaTime));
+                MoveConstrained(body.position + (direction.normalized * 9.5f * Time.fixedDeltaTime));
                 if (build.PhantomDash)
                 {
                     PerformArcDamage(8f * build.DamageMultiplier, 0.62f, 360f, 0.8f);
@@ -387,9 +401,34 @@ namespace Crownfall
             while (elapsed < 0.12f)
             {
                 elapsed += Time.fixedDeltaTime;
-                body.MovePosition(body.position + (direction * force * 0.7f * Time.fixedDeltaTime));
+                MoveConstrained(body.position + (direction * force * 0.7f * Time.fixedDeltaTime));
                 yield return new WaitForFixedUpdate();
             }
+        }
+
+        private void MoveConstrained(Vector2 candidatePosition)
+        {
+            ArenaRuntime arena = bootstrap?.CurrentArena;
+            body.MovePosition(arena != null
+                ? arena.ConstrainActorPosition(candidatePosition, actorRadius)
+                : candidatePosition);
+        }
+
+        private void RecoverIfOutsideArena()
+        {
+            ArenaRuntime arena = bootstrap?.CurrentArena;
+            if (body == null || !IsAlive || arena == null || arena.IsActorSafelyInside(body.position, actorRadius))
+            {
+                return;
+            }
+            Vector2 previous = body.position;
+            Vector2 recovered = arena.RecoverActorPosition(previous, actorRadius);
+            body.position = recovered;
+            body.linearVelocity = Vector2.zero;
+            movement = Vector2.zero;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.LogWarning($"Crownfall recovered living player from {previous} to {recovered}.", this);
+#endif
         }
 
         private IEnumerator Death()

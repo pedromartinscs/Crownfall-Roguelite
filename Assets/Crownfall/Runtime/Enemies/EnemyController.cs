@@ -15,6 +15,7 @@ namespace Crownfall
         private UnitVisualController visual;
         private PlayerController player;
         private Vector2 desiredMovement;
+        private float actorRadius;
         private float moveSpeed;
         private float nextDecisionAt;
         private float attackReadyAt;
@@ -175,6 +176,7 @@ namespace Crownfall
             CircleCollider2D collider = gameObject.AddComponent<CircleCollider2D>();
             collider.radius = IsBoss ? 0.48f : 0.32f;
             collider.offset = new Vector2(0f, -0.25f);
+            actorRadius = collider.radius * (IsBoss ? 1.22f : 1f);
             visual = gameObject.AddComponent<UnitVisualController>();
             catalog.TryGetSprite(TinySwordsSpriteId.Shadow, out Sprite shadow);
             Color tint = IsBoss ? new Color(0.62f, 0.66f, 0.78f) : elite ? new Color(1f, 0.76f, 0.2f) : Color.white;
@@ -210,6 +212,7 @@ namespace Crownfall
 
         private void FixedUpdate()
         {
+            RecoverIfOutsideArena();
             if (body == null || acting || !IsAlive || Time.time < staggerUntil)
             {
                 return;
@@ -218,7 +221,7 @@ namespace Crownfall
             Vector2 direction = (desiredMovement + separation * 0.8f).normalized;
             if (direction.sqrMagnitude > 0.05f)
             {
-                body.MovePosition(body.position + (direction * moveSpeed * Time.fixedDeltaTime));
+                MoveConstrained(body.position + (direction * moveSpeed * Time.fixedDeltaTime));
                 visual.PlayLoop(TinySwordsAnimationId.Run);
             }
             else
@@ -242,7 +245,7 @@ namespace Crownfall
                     desiredMovement = director.NavigationDirection(Position, player.Position);
                     break;
                 case EnemyDecision.Retreat:
-                    desiredMovement = (-toPlayer + PerpendicularOffset()).normalized;
+                    desiredMovement = BoundaryAwareRetreat((-toPlayer + PerpendicularOffset()).normalized);
                     break;
                 case EnemyDecision.Reposition:
                     Vector2 repositionTarget = Position + (PerpendicularOffset() * 2.2f) + (toPlayer.normalized * (distance > 5f ? 1.2f : -0.8f));
@@ -333,7 +336,7 @@ namespace Crownfall
             {
                 elapsed += Time.fixedDeltaTime;
                 Vector2 before = body.position;
-                body.MovePosition(body.position + (direction * (Elite ? 10.5f : 9f) * Time.fixedDeltaTime));
+                MoveConstrained(body.position + (direction * (Elite ? 10.5f : 9f) * Time.fixedDeltaTime));
                 if (!hit && Vector2.Distance(Position, player.Position) < 0.82f)
                 {
                     player.ReceiveHit(new CombatHit(22f * director.Difficulty, 5.5f, Position));
@@ -407,13 +410,18 @@ namespace Crownfall
             while (elapsed < 0.74f)
             {
                 elapsed += Time.fixedDeltaTime;
-                body.MovePosition(body.position + (direction * (phaseTwo ? 12.5f : 10.5f) * Time.fixedDeltaTime));
+                Vector2 before = body.position;
+                MoveConstrained(body.position + (direction * (phaseTwo ? 12.5f : 10.5f) * Time.fixedDeltaTime));
                 if (!hit && Vector2.Distance(Position, player.Position) < 1.05f)
                 {
                     player.ReceiveHit(new CombatHit(phaseTwo ? 35f : 29f, 7f, Position));
                     hit = true;
                 }
                 yield return new WaitForFixedUpdate();
+                if (Vector2.Distance(before, body.position) < 0.005f)
+                {
+                    break;
+                }
             }
             staggerUntil = Time.time + (hit ? 0.42f : 1.15f);
         }
@@ -459,9 +467,59 @@ namespace Crownfall
             while (elapsed < 0.1f)
             {
                 elapsed += Time.fixedDeltaTime;
-                body.MovePosition(body.position + (direction * force * 0.55f * Time.fixedDeltaTime));
+                MoveConstrained(body.position + (direction * force * 0.55f * Time.fixedDeltaTime));
                 yield return new WaitForFixedUpdate();
             }
+        }
+
+        private void MoveConstrained(Vector2 candidatePosition)
+        {
+            ArenaRuntime arena = bootstrap?.CurrentArena;
+            body.MovePosition(arena != null
+                ? arena.ConstrainActorPosition(candidatePosition, actorRadius)
+                : candidatePosition);
+        }
+
+        private Vector2 BoundaryAwareRetreat(Vector2 preferredDirection)
+        {
+            ArenaRuntime arena = bootstrap?.CurrentArena;
+            if (arena == null || preferredDirection.sqrMagnitude < 0.01f)
+            {
+                return preferredDirection;
+            }
+            const float probeDistance = 1.25f;
+            Vector2 preferred = preferredDirection.normalized;
+            Vector2 preferredDestination = arena.ConstrainActorPosition(Position + (preferred * probeDistance), actorRadius);
+            if (Vector2.Dot(preferredDestination - Position, preferred) >= probeDistance * 0.45f)
+            {
+                return preferred;
+            }
+
+            Vector2 tangent = PerpendicularOffset().normalized;
+            Vector2 alternate = -tangent;
+            Vector2 tangentDestination = arena.ConstrainActorPosition(Position + (tangent * probeDistance), actorRadius);
+            Vector2 alternateDestination = arena.ConstrainActorPosition(Position + (alternate * probeDistance), actorRadius);
+            float tangentTravel = (tangentDestination - Position).sqrMagnitude;
+            float alternateTravel = (alternateDestination - Position).sqrMagnitude;
+            Vector2 chosen = tangentTravel >= alternateTravel ? tangentDestination - Position : alternateDestination - Position;
+            return chosen.sqrMagnitude > 0.01f ? chosen.normalized : director.NavigationDirection(Position, player.Position);
+        }
+
+        private void RecoverIfOutsideArena()
+        {
+            ArenaRuntime arena = bootstrap?.CurrentArena;
+            if (body == null || !IsAlive || arena == null || arena.IsActorSafelyInside(body.position, actorRadius))
+            {
+                return;
+            }
+            Vector2 previous = body.position;
+            Vector2 recovered = arena.RecoverActorPosition(previous, actorRadius);
+            body.position = recovered;
+            body.linearVelocity = Vector2.zero;
+            desiredMovement = Vector2.zero;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.LogWarning($"Crownfall recovered living {Archetype} from {previous} to {recovered}.", this);
+#endif
         }
 
         private IEnumerator Death()

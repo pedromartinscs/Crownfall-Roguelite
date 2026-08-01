@@ -11,6 +11,8 @@ namespace Crownfall
 
     public sealed class ArenaRuntime : MonoBehaviour
     {
+        public const float BoundaryThickness = 1.5f;
+        private const float ContainmentEpsilon = 0.02f;
         private static readonly Vector2Int[] CardinalDirections = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
         private readonly List<GameObject> decorations = new List<GameObject>();
         private readonly Queue<Vector2Int> navigationQueue = new Queue<Vector2Int>(384);
@@ -57,6 +59,52 @@ namespace Crownfall
                 Mathf.Clamp(position.y, WorldBounds.min.y + margin, WorldBounds.max.y - margin));
         }
 
+        public bool IsActorSafelyInside(Vector2 position, float actorRadius)
+        {
+            Bounds safeBounds = GetActorSafeBounds(actorRadius);
+            return safeBounds.Contains(new Vector3(position.x, position.y, safeBounds.center.z));
+        }
+
+        public Vector2 ConstrainActorPosition(Vector2 candidatePosition, float actorRadius)
+        {
+            Bounds safeBounds = GetActorSafeBounds(actorRadius);
+            return new Vector2(
+                Mathf.Clamp(candidatePosition.x, safeBounds.min.x, safeBounds.max.x),
+                Mathf.Clamp(candidatePosition.y, safeBounds.min.y, safeBounds.max.y));
+        }
+
+        public Vector2 RecoverActorPosition(Vector2 currentPosition, float actorRadius)
+        {
+            Vector2 constrained = ConstrainActorPosition(currentPosition, actorRadius);
+            Vector2 best = PlayerSpawn;
+            float bestDistance = float.PositiveInfinity;
+            bool found = false;
+            for (int y = 0; y < Definition.Height; y++)
+            {
+                for (int x = 0; x < Definition.Width; x++)
+                {
+                    Vector2Int cell = new Vector2Int(x, y);
+                    if (!Definition.IsWalkable(cell))
+                    {
+                        continue;
+                    }
+                    Vector2 candidate = CellToWorld(cell);
+                    if (!IsActorSafelyInside(candidate, actorRadius))
+                    {
+                        continue;
+                    }
+                    float distance = (candidate - constrained).sqrMagnitude;
+                    if (!found || distance < bestDistance)
+                    {
+                        best = candidate;
+                        bestDistance = distance;
+                        found = true;
+                    }
+                }
+            }
+            return ConstrainActorPosition(found ? best : PlayerSpawn, actorRadius);
+        }
+
         public Vector2 FindNearbyWalkable(Vector2 position)
         {
             Vector2Int center = WorldToCell(position);
@@ -76,6 +124,8 @@ namespace Crownfall
             }
             return PlayerSpawn;
         }
+
+        public bool IsWalkablePosition(Vector2 position) => Definition.IsWalkable(WorldToCell(position));
 
         public Vector2 NavigationDirection(Vector2 from, Vector2 destination)
         {
@@ -147,6 +197,7 @@ namespace Crownfall
             groundRoot.SetParent(transform, false);
             var obstacleRoot = new GameObject("Obstacles").transform;
             obstacleRoot.SetParent(transform, false);
+            CreatePhysicalPerimeter();
 
             for (int y = 0; y < definition.Height; y++)
             {
@@ -181,6 +232,36 @@ namespace Crownfall
                 }
             }
             SpawnAmbientSheep(catalog, definition, random, obstacleRoot);
+        }
+
+        private Bounds GetActorSafeBounds(float actorRadius)
+        {
+            float safeInset = (BoundaryThickness * 0.5f) + Mathf.Max(0f, actorRadius) + ContainmentEpsilon;
+            Vector3 minimum = WorldBounds.min + new Vector3(safeInset, safeInset, 0f);
+            Vector3 maximum = WorldBounds.max - new Vector3(safeInset, safeInset, 0f);
+            return new Bounds((minimum + maximum) * 0.5f, maximum - minimum);
+        }
+
+        private void CreatePhysicalPerimeter()
+        {
+            Transform boundaryRoot = new GameObject("Arena Boundaries").transform;
+            boundaryRoot.SetParent(transform, false);
+            CreateBoundary("North Boundary", new Vector2(WorldBounds.center.x, WorldBounds.max.y),
+                new Vector2(WorldBounds.size.x + (BoundaryThickness * 2f), BoundaryThickness), boundaryRoot);
+            CreateBoundary("South Boundary", new Vector2(WorldBounds.center.x, WorldBounds.min.y),
+                new Vector2(WorldBounds.size.x + (BoundaryThickness * 2f), BoundaryThickness), boundaryRoot);
+            CreateBoundary("East Boundary", new Vector2(WorldBounds.max.x, WorldBounds.center.y),
+                new Vector2(BoundaryThickness, WorldBounds.size.y + (BoundaryThickness * 2f)), boundaryRoot);
+            CreateBoundary("West Boundary", new Vector2(WorldBounds.min.x, WorldBounds.center.y),
+                new Vector2(BoundaryThickness, WorldBounds.size.y + (BoundaryThickness * 2f)), boundaryRoot);
+        }
+
+        private static void CreateBoundary(string name, Vector2 position, Vector2 size, Transform parent)
+        {
+            var boundary = new GameObject(name, typeof(BoxCollider2D));
+            boundary.transform.SetParent(parent, false);
+            boundary.transform.position = position;
+            boundary.GetComponent<BoxCollider2D>().size = size;
         }
 
         private void SpawnAmbientSheep(TinySwordsCatalog catalog, ArenaDefinition definition, IDeterministicRandom random, Transform parent)
