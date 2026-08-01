@@ -7,6 +7,8 @@
 - The natural run takes about 6.4 seconds with injected test delays and uses production spawn accounting, lethal `CombatHit`, enemy death/removal, four boon selections, and boss death. It does not call `ForceComplete` or mutate `EncounterTracker`.
 - Tiny Swords: 410 local PNGs configured; 98 generated assets plus manifest/catalog validation succeeded after adding sheep ambience.
 - Audio: 3 music and 11 imported event clips passed exact-path mapping and importer validation.
+- Windows x64 build: succeeded at `Builds/Windows/Crownfall/Crownfall.exe` (197.06 MiB on disk). Title and seed `12345` launches remained alive; Player.log contained zero exception lines.
+- Missing-pack compile: exit `0`; installer intentionally returned `1` with 43 actionable source-path errors. The full local pack and 99 generated paths were restored afterward.
 
 ## Player-observable pass
 
