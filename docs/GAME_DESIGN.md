@@ -24,15 +24,17 @@ Every planned spawn is reserved before presentation delays begin. A normal wave 
 
 ## Between waves
 
-After waves 1-4, spawning stops, `WAVE CLEARED` and its imported SFX play, and the player recovers 12% maximum health. Time scale becomes zero for three valid boon choices. Selecting one resumes the HUD, presents the next wave title, plays the imported wave-start SFX, and starts the next formation. No route screen is entered.
+After waves 1-4, spawning stops, `WAVE CLEARED` and its imported SFX play, and the living player is restored to full current maximum health. The imported Heal SFX plays once and the HUD updates before time scale becomes zero for three valid boon choices. Selecting one resumes the HUD, presents the next wave title, plays the imported wave-start SFX, and starts the next formation. No healing or boon screen follows wave 5, and no route screen is entered.
+
+The run grants exactly four boon points. Standard numerical boons cap at Rank II; Phantom Dash and Royal Echo are transformative Rank-I-only boons. Battle Mend is excluded because inter-wave recovery is already complete. The first offer contains only new boons. Later offers guarantee the most recently selected incomplete boon, prefer one other owned incomplete boon, then fill with deterministic new choices. This supports Rank II + Rank II, Rank II + Rank I + Rank I, and four distinct Rank-I builds without Rank III or Rank IV cards.
 
 ## Enemies and boss
 
-Warriors pursue and guard, Archers manage distance and line of sight, Lancers advertise charges and recover after misses, and Monks retreat and spend limited heals. Separation and shared attack slots prevent unreadable stacking. The Usurper changes cadence below half health and can summon only limited Black Guard groups.
+Warriors pursue and guard, Archers manage distance and line of sight, Lancers advertise charges and recover after misses, and Monks retreat and spend limited heals. Retreat becomes tangential near the perimeter so ranged enemies maintain distance without pushing endlessly into a wall. Separation and shared attack slots prevent unreadable stacking. The Usurper changes cadence below half health and can summon only limited Black Guard groups.
 
 ## Environment and presentation
 
-The generator uses deterministic obstacle clusters rather than uniform scatter, preserves a clear central lane, and contains no internal Water cells. The raw cyan water-background sprite is never used as a one-cell obstacle. Two or three non-colliding sheep use the inspected Idle and Grass loops; they cannot navigate, target, receive hits, or affect completion. Tree1 was inspected as a wind sequence, but combat trees remain static for clarity.
+The generator uses deterministic obstacle clusters rather than uniform scatter, preserves a clear central lane, and contains no internal Water cells. Four continuous invisible static walls form the physical perimeter independently of decorative trees and rocks. All actor movement is radius-constrained inside that perimeter, with nearest-walkable recovery as a defensive fallback for an already-invalid position. The raw cyan water-background sprite is never used as a one-cell obstacle. Two or three non-colliding sheep use the inspected Idle and Grass loops; they cannot navigate, target, receive hits, or affect completion. Tree1 was inspected as a wind sequence, but combat trees remain static for clarity.
 
 ## Audio and settings
 

@@ -8,8 +8,8 @@
 - Buffered two-hit combo, frontal stamina guard, guard break, invulnerable dash, and Crown Burst special.
 - Warrior, Archer, Lancer, Monk, elite, and two-phase Usurper behaviors with coordinated attack slots.
 - Five deterministic waves: Occupiers, Arrows in the Field, Charging Line, Black Guard, and the Usurper.
-- A modest recovery and one of three deterministic boon choices after waves 1-4.
-- One connectivity-validated arena with readable lanes, clustered decoration, and harmless animated sheep.
+- Full health restoration and one of three deterministic contextual boon choices after waves 1-4.
+- One connectivity-validated arena with readable lanes, clustered decoration, harmless animated sheep, and a continuous invisible physical perimeter.
 - Original Crownfall-owned menu, gauntlet, and boss music plus eleven imported combat/UI event sounds.
 - Independent master, music, and SFX volume; procedural fallback audio for unmapped or unavailable clips.
 - Keyboard/mouse and gamepad UI navigation, safe persistence migration, automated tests, and reproducible Windows x64 builds.
@@ -72,7 +72,9 @@ The build command validates audio, installs and validates Tiny Swords, runs the 
 - `GauntletPlan` deterministically defines exactly five waves; `EncounterDirector` owns one explicit pending/active/inter-wave/boss lifecycle.
 - Planned enemies are reserved before delayed creation. Failed creation and unexpected destruction resolve accounting without arbitrary waits.
 - `UnitVisualController` separates state-aware looping animation from replayable one-shots.
-- Arena, wave, elite, and boon randomness uses explicit deterministic streams; cosmetic pitch and sheep timing do not affect gameplay state.
+- Arena, wave, elite, and contextual boon randomness uses explicit deterministic streams; boon choice history is part of offer context, while cosmetic pitch and sheep timing do not affect gameplay state.
+- Every player/enemy movement candidate is radius-constrained inside the arena; defensive recovery returns an invalid living actor to the nearest safe walkable cell.
+- Four boon points support Rank II standard boons and Rank I transformative boons. Battle Mend remains only as a compatibility identifier and is never offered.
 - The victory screen supports a fresh run, same-seed replay, title return, and the exact source link: <https://github.com/pedromartinscs/Crownfall-Roguelite>.
 
 See [game design](docs/GAME_DESIGN.md), [architecture](docs/GAMEPLAY_ARCHITECTURE.md), and the [playtest report](docs/PLAYTEST_REPORT.md).

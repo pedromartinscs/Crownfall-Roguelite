@@ -51,3 +51,11 @@ The final gauntlet generates no internal Water cells and never renders the raw w
 ## D-013 - Ambient sequences require inspection
 
 Sheep Idle and Grass were visually inspected and are generated as non-colliding loops. Tree1 was confirmed as wind/idle, but combat trees remain static for clarity; damage or harvesting sequences are never used as idle.
+
+## D-014 - Arena containment is a movement invariant
+
+Decorative border colliders are not authoritative because their silhouettes can contain gaps. Four continuous invisible static walls provide the physics layer, while every actor movement candidate is radius-constrained through `ArenaRuntime`. Nearest-walkable recovery exists only as a defensive fallback for an already-invalid living actor and does not alter encounter accounting.
+
+## D-015 - Four-point contextual boon progression
+
+The five-wave release grants exactly one boon point after waves 1-4. Standard active boons cap at Rank II, Phantom Dash and Royal Echo cap at Rank I, and Battle Mend is inactive because each inter-wave transition restores full current maximum health. Offers deterministically prioritize the latest incomplete selection, then another owned incomplete boon, then new choices using the run seed, offer index, and ordered choice history.
