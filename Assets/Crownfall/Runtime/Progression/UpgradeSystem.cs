@@ -31,14 +31,56 @@ namespace Crownfall
         public UpgradeId Id { get; }
         public string Name { get; }
         public string Description { get; }
+        public string UpgradeDescription { get; }
         public int MaximumRank { get; }
+        public bool IsActive { get; }
 
-        public UpgradeDefinition(UpgradeId id, string name, string description, int maximumRank)
+        public UpgradeDefinition(UpgradeId id, string name, string description, string upgradeDescription, int maximumRank, bool isActive = true)
         {
             Id = id;
             Name = name;
             Description = description;
+            UpgradeDescription = upgradeDescription;
             MaximumRank = maximumRank;
+            IsActive = isActive;
+        }
+    }
+
+    public readonly struct BoonOfferContext
+    {
+        public int RunSeed { get; }
+        public int OfferIndex { get; }
+        public PlayerBuild Build { get; }
+        public UpgradeId? MostRecentlySelected { get; }
+        public IReadOnlyList<UpgradeId> SelectionHistory { get; }
+
+        public BoonOfferContext(
+            int runSeed,
+            int offerIndex,
+            PlayerBuild build,
+            UpgradeId? mostRecentlySelected,
+            IReadOnlyList<UpgradeId> selectionHistory)
+        {
+            RunSeed = runSeed;
+            OfferIndex = offerIndex;
+            Build = build ?? throw new ArgumentNullException(nameof(build));
+            MostRecentlySelected = mostRecentlySelected;
+            SelectionHistory = selectionHistory ?? Array.Empty<UpgradeId>();
+        }
+    }
+
+    [Serializable]
+    public sealed class BoonProgression
+    {
+        private readonly List<UpgradeId> selectionHistory = new List<UpgradeId>(4);
+
+        public int PointsSpent => selectionHistory.Count;
+        public UpgradeId? MostRecentlySelected => selectionHistory.Count > 0 ? selectionHistory[selectionHistory.Count - 1] : null;
+        public IReadOnlyList<UpgradeId> SelectionHistory => selectionHistory;
+
+        public void RecordSelection(UpgradeId id)
+        {
+            selectionHistory.Add(id);
         }
     }
 
@@ -81,7 +123,6 @@ namespace Crownfall
                 case UpgradeId.SharpEdge: DamageMultiplier += 0.15f; break;
                 case UpgradeId.Momentum: AttackSpeedMultiplier += 0.12f; break;
                 case UpgradeId.Vitality: MaxHealthBonus += 20f; break;
-                case UpgradeId.BattleMend: EncounterHealing += 10f; break;
                 case UpgradeId.IronLungs: MaxStaminaBonus += 18f; break;
                 case UpgradeId.Bulwark: GuardCostMultiplier *= 0.82f; break;
                 case UpgradeId.SteadyGuard: GuardRecoveryMultiplier += 0.25f; break;
@@ -118,40 +159,107 @@ namespace Crownfall
     {
         private static readonly UpgradeDefinition[] Definitions =
         {
-            new UpgradeDefinition(UpgradeId.SharpEdge, "Sharp Edge", "+15% attack damage.", 4),
-            new UpgradeDefinition(UpgradeId.Momentum, "Momentum", "+12% attack speed and shorter recovery.", 3),
-            new UpgradeDefinition(UpgradeId.Vitality, "Royal Vitality", "+20 maximum health and heal the increase.", 3),
-            new UpgradeDefinition(UpgradeId.BattleMend, "Battle Mend", "Heal after every cleared encounter.", 3),
-            new UpgradeDefinition(UpgradeId.IronLungs, "Iron Lungs", "+18 maximum stamina.", 3),
-            new UpgradeDefinition(UpgradeId.Bulwark, "Bulwark", "Blocks consume 18% less stamina.", 3),
-            new UpgradeDefinition(UpgradeId.SteadyGuard, "Steady Guard", "Recover stamina and guard break faster.", 3),
-            new UpgradeDefinition(UpgradeId.FleetDash, "Fleet Dash", "Dash cooldown is 18% shorter.", 3),
-            new UpgradeDefinition(UpgradeId.PhantomDash, "Phantom Dash", "Dashing damages enemies crossed.", 1),
-            new UpgradeDefinition(UpgradeId.KeenEye, "Keen Eye", "+10% critical chance.", 3),
-            new UpgradeDefinition(UpgradeId.Executioner, "Executioner", "Execute non-boss enemies at low health.", 2),
-            new UpgradeDefinition(UpgradeId.SweepingStrikes, "Sweeping Strikes", "Attacks reach farther and hit a wider arc.", 3),
-            new UpgradeDefinition(UpgradeId.Riposte, "Riposte", "Perfect blocks retaliate in a frontal wave.", 2),
-            new UpgradeDefinition(UpgradeId.CrownBurst, "Crown Burst", "+30% special ability damage.", 3),
-            new UpgradeDefinition(UpgradeId.RoyalEcho, "Royal Echo", "The special ability pulses a second time.", 1),
-            new UpgradeDefinition(UpgradeId.BloodPact, "Blood Pact", "Deal more damage below 40% health.", 2),
-            new UpgradeDefinition(UpgradeId.Thorns, "Thorns", "Enemies taking unblocked melee hits receive retaliation.", 3),
-            new UpgradeDefinition(UpgradeId.Adrenaline, "Adrenaline", "Kills grant a temporary attack-speed surge.", 2)
+            new UpgradeDefinition(UpgradeId.SharpEdge, "Sharp Edge", "+15% attack damage.", "+15% additional attack damage.", 2),
+            new UpgradeDefinition(UpgradeId.Momentum, "Momentum", "+12% attack speed and shorter recovery.", "+12% additional attack speed and shorter recovery.", 2),
+            new UpgradeDefinition(UpgradeId.Vitality, "Royal Vitality", "+20 maximum health and heal the increase.", "+20 additional maximum health and heal the increase.", 2),
+            new UpgradeDefinition(UpgradeId.BattleMend, "Battle Mend", "Legacy five-wave boon; unavailable.", "Legacy five-wave boon; unavailable.", 3, false),
+            new UpgradeDefinition(UpgradeId.IronLungs, "Iron Lungs", "+18 maximum stamina.", "+18 additional maximum stamina.", 2),
+            new UpgradeDefinition(UpgradeId.Bulwark, "Bulwark", "Blocks consume 18% less stamina.", "Blocks consume a further 18% less stamina.", 2),
+            new UpgradeDefinition(UpgradeId.SteadyGuard, "Steady Guard", "Recover stamina and guard break faster.", "Recover stamina and guard break even faster.", 2),
+            new UpgradeDefinition(UpgradeId.FleetDash, "Fleet Dash", "Dash cooldown is 18% shorter.", "Dash cooldown is a further 18% shorter.", 2),
+            new UpgradeDefinition(UpgradeId.PhantomDash, "Phantom Dash", "Dashing damages enemies crossed.", "Dashing damages enemies crossed.", 1),
+            new UpgradeDefinition(UpgradeId.KeenEye, "Keen Eye", "+10% critical chance.", "+10% additional critical chance.", 2),
+            new UpgradeDefinition(UpgradeId.Executioner, "Executioner", "Execute non-boss enemies at low health.", "Execute non-boss enemies at a higher health threshold.", 2),
+            new UpgradeDefinition(UpgradeId.SweepingStrikes, "Sweeping Strikes", "Attacks reach farther and hit a wider arc.", "Attacks reach farther and hit an even wider arc.", 2),
+            new UpgradeDefinition(UpgradeId.Riposte, "Riposte", "Perfect blocks retaliate in a frontal wave.", "Perfect-block retaliation deals additional damage.", 2),
+            new UpgradeDefinition(UpgradeId.CrownBurst, "Crown Burst", "+30% special ability damage.", "+30% additional special ability damage.", 2),
+            new UpgradeDefinition(UpgradeId.RoyalEcho, "Royal Echo", "The special ability pulses a second time.", "The special ability pulses a second time.", 1),
+            new UpgradeDefinition(UpgradeId.BloodPact, "Blood Pact", "Deal more damage below 40% health.", "Deal even more damage below 40% health.", 2),
+            new UpgradeDefinition(UpgradeId.Thorns, "Thorns", "Enemies taking unblocked melee hits receive retaliation.", "Retaliation deals additional damage.", 2),
+            new UpgradeDefinition(UpgradeId.Adrenaline, "Adrenaline", "Kills grant a temporary attack-speed surge.", "The attack-speed surge lasts longer.", 2)
         };
 
         public static IReadOnlyList<UpgradeDefinition> All => Definitions;
+        public static IReadOnlyList<UpgradeDefinition> Active => Definitions.Where(value => value.IsActive).ToArray();
         public static UpgradeDefinition Get(UpgradeId id) => Definitions.First(value => value.Id == id);
 
-        public static IReadOnlyList<UpgradeDefinition> Offer(int runSeed, int offerIndex, PlayerBuild build, int count = 3)
+        public static IReadOnlyList<UpgradeDefinition> Offer(BoonOfferContext context, int count = 3)
         {
-            var candidates = Definitions.Where(definition => build.GetRank(definition.Id) < definition.MaximumRank).ToList();
-            var random = new DeterministicRandom(DeterministicRandom.DeriveSeed(runSeed, 8000 + offerIndex));
-            random.Shuffle(candidates);
-            return candidates.Take(Math.Min(count, candidates.Count)).ToArray();
+            int requested = Math.Max(0, count);
+            var offers = new List<UpgradeDefinition>(requested);
+            if (context.OfferIndex > 0)
+            {
+                AddOwnedIncomplete(context.MostRecentlySelected, context.Build, offers, requested);
+                for (int index = context.SelectionHistory.Count - 1; index >= 0 && offers.Count < Math.Min(2, requested); index--)
+                {
+                    AddOwnedIncomplete(context.SelectionHistory[index], context.Build, offers, requested);
+                }
+                foreach (UpgradeDefinition definition in Definitions)
+                {
+                    if (offers.Count >= Math.Min(2, requested))
+                    {
+                        break;
+                    }
+                    AddOwnedIncomplete(definition.Id, context.Build, offers, requested);
+                }
+            }
+
+            var unowned = Definitions.Where(definition => definition.IsActive && context.Build.GetRank(definition.Id) == 0).ToList();
+            int historyHash = 17;
+            foreach (UpgradeId id in context.SelectionHistory)
+            {
+                historyHash = unchecked((historyHash * 31) + (int)id + 1);
+            }
+            int offerSeed = DeterministicRandom.DeriveSeed(context.RunSeed, 8000 + context.OfferIndex);
+            var random = new DeterministicRandom(DeterministicRandom.DeriveSeed(offerSeed, historyHash));
+            random.Shuffle(unowned);
+            foreach (UpgradeDefinition definition in unowned)
+            {
+                if (offers.Count >= requested)
+                {
+                    break;
+                }
+                if (offers.All(value => value.Id != definition.Id))
+                {
+                    offers.Add(definition);
+                }
+            }
+
+            if (offers.Count < requested && context.OfferIndex > 0)
+            {
+                foreach (UpgradeDefinition definition in Definitions)
+                {
+                    AddOwnedIncomplete(definition.Id, context.Build, offers, requested);
+                }
+            }
+            return offers;
         }
+
+        public static IReadOnlyList<UpgradeDefinition> Offer(int runSeed, int offerIndex, PlayerBuild build, int count = 3) =>
+            Offer(new BoonOfferContext(runSeed, offerIndex, build, null, Array.Empty<UpgradeId>()), count);
 
         public static void Apply(PlayerBuild build, UpgradeId id)
         {
-            build.AddRank(Get(id));
+            UpgradeDefinition definition = Get(id);
+            if (!definition.IsActive)
+            {
+                throw new InvalidOperationException($"{definition.Name} is not active in the five-wave release.");
+            }
+            build.AddRank(definition);
+        }
+
+        private static void AddOwnedIncomplete(UpgradeId? id, PlayerBuild build, List<UpgradeDefinition> offers, int requested)
+        {
+            if (!id.HasValue || offers.Count >= requested || offers.Any(value => value.Id == id.Value))
+            {
+                return;
+            }
+            UpgradeDefinition definition = Get(id.Value);
+            int rank = build.GetRank(id.Value);
+            if (definition.IsActive && rank > 0 && rank < definition.MaximumRank)
+            {
+                offers.Add(definition);
+            }
         }
     }
 }

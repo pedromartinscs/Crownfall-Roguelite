@@ -472,8 +472,16 @@ namespace Crownfall
         {
             Button button = CreateButton(parent, string.Empty, action, true, new Vector2(420f, 480f));
             Text label = button.GetComponentInChildren<Text>();
-            int nextRank = bootstrap.PlayerBuild.GetRank(definition.Id) + 1;
-            label.text = $"{definition.Name.ToUpperInvariant()}\n\n{definition.Description}\n\nRANK {ToRoman(nextRank)} / {ToRoman(definition.MaximumRank)}";
+            int currentRank = bootstrap.PlayerBuild.GetRank(definition.Id);
+            int nextRank = Mathf.Min(currentRank + 1, definition.MaximumRank);
+            bool owned = currentRank > 0;
+            string rank = owned
+                ? $"RANK {ToRoman(currentRank)} \u2192 {ToRoman(nextRank)}"
+                : definition.MaximumRank == 1
+                    ? "RANK I \u2014 MAX"
+                    : $"RANK I / {ToRoman(definition.MaximumRank)}";
+            label.text = $"{(owned ? "UPGRADE BOON" : "NEW BOON")}\n\n{definition.Name.ToUpperInvariant()}\n\n" +
+                         $"{(owned ? definition.UpgradeDescription : definition.Description)}\n\n{rank}";
             label.fontSize = 24;
             label.alignment = TextAnchor.MiddleCenter;
             return button;

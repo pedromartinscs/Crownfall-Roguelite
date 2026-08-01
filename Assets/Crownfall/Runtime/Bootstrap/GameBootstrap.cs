@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -51,6 +53,8 @@ namespace Crownfall
         private int combatRoll;
         private int upgradeOfferIndex;
         private int pendingLevelUps;
+        private IReadOnlyList<UpgradeDefinition> currentUpgradeOffers = Array.Empty<UpgradeDefinition>();
+        private bool upgradeSelectionConsumed;
         private bool upgradeAfterEncounter;
         private bool tutorialAcknowledgedThisRun;
         private bool ending;
@@ -64,6 +68,9 @@ namespace Crownfall
         public CrownfallCamera Camera { get; private set; }
         public PlayerController Player { get; private set; }
         public PlayerBuild PlayerBuild { get; private set; }
+        public BoonProgression BoonProgression { get; private set; }
+        public IReadOnlyList<UpgradeDefinition> CurrentUpgradeOffers => currentUpgradeOffers;
+        public ArenaRuntime CurrentArena => arena;
         public int CurrentSeed => session?.Plan.Seed ?? SaveData?.lastSeed ?? 0;
         public EncounterDirector CurrentEncounter => encounter;
 
@@ -152,6 +159,7 @@ namespace Crownfall
             int seed = requestedSeed ?? CreateDailySeed();
             session = new RunSession(RunPlan.Create(seed));
             PlayerBuild = new PlayerBuild();
+            BoonProgression = new BoonProgression();
             runStartedAt = Time.unscaledTime;
             runEnemiesDefeated = 0;
             runScore = 0;
@@ -159,6 +167,8 @@ namespace Crownfall
             upgradeOfferIndex = 0;
             pendingLevelUps = 0;
             upgradeAfterEncounter = false;
+            currentUpgradeOffers = Array.Empty<UpgradeDefinition>();
+            upgradeSelectionConsumed = false;
             tutorialAcknowledgedThisRun = SaveData.tutorialAcknowledged;
             ending = false;
             SaveData.runsAttempted++;
@@ -221,11 +231,15 @@ namespace Crownfall
 
         public void SelectUpgrade(UpgradeId id)
         {
-            if (PlayerBuild == null || State != GameState.UpgradeSelection)
+            if (PlayerBuild == null || BoonProgression == null || State != GameState.UpgradeSelection ||
+                upgradeSelectionConsumed || currentUpgradeOffers.All(value => value.Id != id))
             {
                 return;
             }
+            upgradeSelectionConsumed = true;
             UpgradeCatalog.Apply(PlayerBuild, id);
+            BoonProgression.RecordSelection(id);
+            currentUpgradeOffers = Array.Empty<UpgradeDefinition>();
             Player?.ApplyBuild();
             Audio.Play(CrownfallSound.Upgrade);
             UI.Toast(UpgradeCatalog.Get(id).Name.ToUpperInvariant(), 1.4f);
@@ -305,6 +319,7 @@ namespace Crownfall
             CleanupRunWorld(true);
             session = null;
             PlayerBuild = null;
+            BoonProgression = null;
             ending = false;
             State = Catalog == null ? GameState.SetupError : GameState.Title;
             if (Catalog == null)
@@ -391,6 +406,10 @@ namespace Crownfall
             {
                 return;
             }
+            if (BoonProgression == null || BoonProgression.PointsSpent >= GauntletPlan.WaveCount - 1)
+            {
+                return;
+            }
             pendingLevelUps = 1;
             ShowNextUpgrade(true);
         }
@@ -419,7 +438,15 @@ namespace Crownfall
             upgradeAfterEncounter |= afterEncounter;
             State = GameState.UpgradeSelection;
             Time.timeScale = 0f;
-            UI.ShowUpgrade(UpgradeCatalog.Offer(CurrentSeed, upgradeOfferIndex++, PlayerBuild));
+            var context = new BoonOfferContext(
+                CurrentSeed,
+                upgradeOfferIndex++,
+                PlayerBuild,
+                BoonProgression?.MostRecentlySelected,
+                BoonProgression?.SelectionHistory);
+            currentUpgradeOffers = UpgradeCatalog.Offer(context);
+            upgradeSelectionConsumed = false;
+            UI.ShowUpgrade(currentUpgradeOffers);
         }
 
         private void ResumeGameplay()

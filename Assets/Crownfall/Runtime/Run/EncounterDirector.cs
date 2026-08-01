@@ -301,7 +301,11 @@ namespace Crownfall
         {
             Bootstrap.Audio.Play(CrownfallSound.WaveClear);
             Bootstrap.UI.Toast("WAVE CLEARED", waveClearedDelay);
-            Bootstrap.Player?.Heal(Bootstrap.Player.MaxHealth * 0.12f);
+            if (Bootstrap.Player != null && Bootstrap.Player.RestoreFullHealth())
+            {
+                Bootstrap.Audio.Play(CrownfallSound.Heal);
+                Bootstrap.UI.UpdateHud(Bootstrap.Player, ObjectiveText, WaveText);
+            }
             yield return new WaitForSeconds(waveClearedDelay);
             if (!disposed)
             {
