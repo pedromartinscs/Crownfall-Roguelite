@@ -1,0 +1,13 @@
+{
+  "name": "Crownfall.PlayModeTests",
+  "rootNamespace": "Crownfall.Tests",
+  "references": [
+    "Crownfall.Runtime",
+    "Unity.ugui",
+    "Unity.InputSystem"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

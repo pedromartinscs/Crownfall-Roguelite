@@ -43,12 +43,35 @@ namespace Crownfall
         BuildingBlueCastle,
         UiBlueButton,
         UiIcon,
-        UiBar
+        UiBar,
+        TerrainMeadow,
+        TerrainRiver,
+        TerrainKeep,
+        Water,
+        Shadow,
+        DecorationBush,
+        DecorationTree,
+        ResourceWood,
+        BuildingRedBarracks,
+        BuildingPurpleBarracks,
+        BuildingBlackBarracks,
+        ArrowBlue,
+        ArrowRed,
+        ArrowPurple,
+        ArrowBlack,
+        UiRedButton,
+        UiSmallBlueButton,
+        UiSmallRedButton,
+        UiPaper,
+        UiAvatar
     }
 
     public enum TinySwordsParticleId
     {
-        Fire
+        Fire,
+        Dust,
+        Explosion,
+        WaterSplash
     }
 
     [Serializable]
@@ -182,6 +205,21 @@ namespace Crownfall
                 if (entry.Id == id && entry.Sprite != null)
                 {
                     result = entry.Sprite;
+                    return true;
+                }
+            }
+
+            result = null;
+            return false;
+        }
+
+        public bool TryGetParticle(TinySwordsParticleId id, out TinySwordsParticleEntry result)
+        {
+            foreach (TinySwordsParticleEntry entry in particles)
+            {
+                if (entry.Id == id && entry.Prefab != null && entry.Clip != null)
+                {
+                    result = entry;
                     return true;
                 }
             }

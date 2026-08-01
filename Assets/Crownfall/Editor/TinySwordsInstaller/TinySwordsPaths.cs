@@ -7,7 +7,7 @@ namespace Crownfall.Editor
     {
         public const string SourceRoot = "Assets/ThirdParty/PixelFrog/TinySwords";
         public const string GeneratedRoot = "Assets/Crownfall/Generated";
-        public const string CatalogPath = GeneratedRoot + "/Catalog/TinySwordsCatalog.asset";
+        public const string CatalogPath = GeneratedRoot + "/Resources/TinySwordsCatalog.asset";
         public const string ShowcaseScenePath = GeneratedRoot + "/Scenes/TinySwordsShowcase.unity";
         public const string ManifestPath = GeneratedRoot + "/InstallationManifest.asset";
         public const string InstructionsPath = "Assets/Crownfall/Documentation/Tiny Swords Installation.md";

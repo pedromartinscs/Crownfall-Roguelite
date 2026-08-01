@@ -30,7 +30,7 @@ namespace Crownfall.Editor
 
     public static class TinySwordsInstaller
     {
-        public const string InstallerVersion = "1.0.0";
+        public const string InstallerVersion = "2.0.0";
         private const float PixelsPerUnit = 64f;
         private const float AnimationFrameRate = 12f;
 
@@ -339,7 +339,7 @@ namespace Crownfall.Editor
 
         private static TinySwordsUnitEntry[] GenerateUnits(List<string> generatedPaths)
         {
-            UnitSpec[] specs =
+            var specs = new List<UnitSpec>
             {
                 new UnitSpec(
                     TinySwordsFaction.Blue,
@@ -350,18 +350,53 @@ namespace Crownfall.Editor
                     new AnimationSpec(TinySwordsAnimationId.Attack2, "Attack2", "Units/Blue Units/Warrior/Warrior_Attack2.png", false),
                     new AnimationSpec(TinySwordsAnimationId.Guard, "Guard", "Units/Blue Units/Warrior/Warrior_Guard.png", true)),
                 new UnitSpec(
-                    TinySwordsFaction.Red,
-                    TinySwordsUnitKind.Warrior,
-                    new AnimationSpec(TinySwordsAnimationId.Idle, "Idle", "Units/Red Units/Warrior/Warrior_Idle.png", true)),
-                new UnitSpec(
                     TinySwordsFaction.Blue,
                     TinySwordsUnitKind.Archer,
-                    new AnimationSpec(TinySwordsAnimationId.Shoot, "Shoot", "Units/Blue Units/Archer/Archer_Shoot.png", true)),
+                    new AnimationSpec(TinySwordsAnimationId.Idle, "Idle", "Units/Blue Units/Archer/Archer_Idle.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Run, "Run", "Units/Blue Units/Archer/Archer_Run.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Shoot, "Shoot", "Units/Blue Units/Archer/Archer_Shoot.png", false)),
                 new UnitSpec(
                     TinySwordsFaction.Blue,
                     TinySwordsUnitKind.Lancer,
-                    new AnimationSpec(TinySwordsAnimationId.DirectionalAttack, "DirectionalAttack", "Units/Blue Units/Lancer/Lancer_Right_Attack.png", true))
+                    new AnimationSpec(TinySwordsAnimationId.Idle, "Idle", "Units/Blue Units/Lancer/Lancer_Idle.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Run, "Run", "Units/Blue Units/Lancer/Lancer_Run.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.DirectionalAttack, "DirectionalAttack", "Units/Blue Units/Lancer/Lancer_Right_Attack.png", false))
             };
+
+            foreach (TinySwordsFaction faction in new[]
+                     {
+                         TinySwordsFaction.Red,
+                         TinySwordsFaction.Purple,
+                         TinySwordsFaction.Black
+                     })
+            {
+                string factionFolder = faction + " Units";
+                specs.Add(new UnitSpec(
+                    faction,
+                    TinySwordsUnitKind.Warrior,
+                    new AnimationSpec(TinySwordsAnimationId.Idle, "Idle", $"Units/{factionFolder}/Warrior/Warrior_Idle.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Run, "Run", $"Units/{factionFolder}/Warrior/Warrior_Run.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Attack1, "Attack1", $"Units/{factionFolder}/Warrior/Warrior_Attack1.png", false),
+                    new AnimationSpec(TinySwordsAnimationId.Guard, "Guard", $"Units/{factionFolder}/Warrior/Warrior_Guard.png", true)));
+                specs.Add(new UnitSpec(
+                    faction,
+                    TinySwordsUnitKind.Archer,
+                    new AnimationSpec(TinySwordsAnimationId.Idle, "Idle", $"Units/{factionFolder}/Archer/Archer_Idle.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Run, "Run", $"Units/{factionFolder}/Archer/Archer_Run.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Shoot, "Shoot", $"Units/{factionFolder}/Archer/Archer_Shoot.png", false)));
+                specs.Add(new UnitSpec(
+                    faction,
+                    TinySwordsUnitKind.Lancer,
+                    new AnimationSpec(TinySwordsAnimationId.Idle, "Idle", $"Units/{factionFolder}/Lancer/Lancer_Idle.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Run, "Run", $"Units/{factionFolder}/Lancer/Lancer_Run.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.DirectionalAttack, "DirectionalAttack", $"Units/{factionFolder}/Lancer/Lancer_Right_Attack.png", false)));
+                specs.Add(new UnitSpec(
+                    faction,
+                    TinySwordsUnitKind.Monk,
+                    new AnimationSpec(TinySwordsAnimationId.Idle, "Idle", $"Units/{factionFolder}/Monk/Idle.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Run, "Run", $"Units/{factionFolder}/Monk/Run.png", true),
+                    new AnimationSpec(TinySwordsAnimationId.Heal, "Heal", $"Units/{factionFolder}/Monk/Heal.png", false)));
+            }
 
             var entries = new List<TinySwordsUnitEntry>();
             foreach (UnitSpec spec in specs)
@@ -398,19 +433,34 @@ namespace Crownfall.Editor
 
         private static TinySwordsParticleEntry[] GenerateParticles(List<string> generatedPaths)
         {
-            Sprite[] sprites = LoadSprites(TinySwordsPaths.SourceAssetPath("Particle FX/Fire_01.png"));
-            string clipPath = TinySwordsPaths.GeneratedAssetPath("Animations/Particle_Fire.anim");
+            return new[]
+            {
+                GenerateParticle(TinySwordsParticleId.Fire, "Fire", "Particle FX/Fire_01.png", generatedPaths),
+                GenerateParticle(TinySwordsParticleId.Dust, "Dust", "Particle FX/Dust_01.png", generatedPaths),
+                GenerateParticle(TinySwordsParticleId.Explosion, "Explosion", "Particle FX/Explosion_01.png", generatedPaths),
+                GenerateParticle(TinySwordsParticleId.WaterSplash, "WaterSplash", "Particle FX/Water Splash.png", generatedPaths)
+            };
+        }
+
+        private static TinySwordsParticleEntry GenerateParticle(
+            TinySwordsParticleId id,
+            string name,
+            string sourceRelativePath,
+            List<string> generatedPaths)
+        {
+            Sprite[] sprites = LoadSprites(TinySwordsPaths.SourceAssetPath(sourceRelativePath));
+            string clipPath = TinySwordsPaths.GeneratedAssetPath($"Animations/Particle_{name}.anim");
             AnimationClip clip = CreateAnimationClip(clipPath, sprites, true);
             generatedPaths.Add(clipPath);
-            string controllerPath = TinySwordsPaths.GeneratedAssetPath("Animators/Particle_Fire.controller");
+            string controllerPath = TinySwordsPaths.GeneratedAssetPath($"Animators/Particle_{name}.controller");
             AnimatorController controller = CreateController(
                 controllerPath,
-                new[] { new KeyValuePair<string, AnimationClip>("Fire", clip) });
+                new[] { new KeyValuePair<string, AnimationClip>(name, clip) });
             generatedPaths.Add(controllerPath);
-            string prefabPath = TinySwordsPaths.GeneratedAssetPath("Prefabs/Particle_Fire.prefab");
-            GameObject prefab = CreateVisualPrefab(prefabPath, "Particle_Fire", sprites[0], controller);
+            string prefabPath = TinySwordsPaths.GeneratedAssetPath($"Prefabs/Particle_{name}.prefab");
+            GameObject prefab = CreateVisualPrefab(prefabPath, $"Particle_{name}", sprites[0], controller);
             generatedPaths.Add(prefabPath);
-            return new[] { new TinySwordsParticleEntry(TinySwordsParticleId.Fire, prefab, clip) };
+            return new TinySwordsParticleEntry(id, prefab, clip);
         }
 
         private static TinySwordsSpriteEntry[] GenerateSpriteEntries()
@@ -424,7 +474,27 @@ namespace Crownfall.Editor
                 SpriteEntry(TinySwordsSpriteId.BuildingBlueCastle, "Buildings/Blue Buildings/Castle.png"),
                 SpriteEntry(TinySwordsSpriteId.UiBlueButton, "UI Elements/UI Elements/Buttons/BigBlueButton_Regular.png"),
                 SpriteEntry(TinySwordsSpriteId.UiIcon, "UI Elements/UI Elements/Icons/Icon_01.png"),
-                SpriteEntry(TinySwordsSpriteId.UiBar, "UI Elements/UI Elements/Bars/BigBar_Base.png")
+                SpriteEntry(TinySwordsSpriteId.UiBar, "UI Elements/UI Elements/Bars/BigBar_Base.png"),
+                SpriteEntry(TinySwordsSpriteId.TerrainMeadow, "Terrain/Tileset/Tilemap_color2.png"),
+                SpriteEntry(TinySwordsSpriteId.TerrainRiver, "Terrain/Tileset/Tilemap_color3.png"),
+                SpriteEntry(TinySwordsSpriteId.TerrainKeep, "Terrain/Tileset/Tilemap_color5.png"),
+                SpriteEntry(TinySwordsSpriteId.Water, "Terrain/Tileset/Water Background color.png"),
+                SpriteEntry(TinySwordsSpriteId.Shadow, "Terrain/Tileset/Shadow.png"),
+                SpriteEntry(TinySwordsSpriteId.DecorationBush, "Terrain/Decorations/Bushes/Bushe1.png"),
+                SpriteEntry(TinySwordsSpriteId.DecorationTree, "Terrain/Resources/Wood/Trees/Tree1.png"),
+                SpriteEntry(TinySwordsSpriteId.ResourceWood, "Terrain/Resources/Wood/Wood Resource/Wood Resource.png"),
+                SpriteEntry(TinySwordsSpriteId.BuildingRedBarracks, "Buildings/Red Buildings/Barracks.png"),
+                SpriteEntry(TinySwordsSpriteId.BuildingPurpleBarracks, "Buildings/Purple Buildings/Barracks.png"),
+                SpriteEntry(TinySwordsSpriteId.BuildingBlackBarracks, "Buildings/Black Buildings/Barracks.png"),
+                SpriteEntry(TinySwordsSpriteId.ArrowBlue, "Units/Blue Units/Archer/Arrow.png"),
+                SpriteEntry(TinySwordsSpriteId.ArrowRed, "Units/Red Units/Archer/Arrow.png"),
+                SpriteEntry(TinySwordsSpriteId.ArrowPurple, "Units/Purple Units/Archer/Arrow.png"),
+                SpriteEntry(TinySwordsSpriteId.ArrowBlack, "Units/Black Units/Archer/Arrow.png"),
+                SpriteEntry(TinySwordsSpriteId.UiRedButton, "UI Elements/UI Elements/Buttons/BigRedButton_Regular.png"),
+                SpriteEntry(TinySwordsSpriteId.UiSmallBlueButton, "UI Elements/UI Elements/Buttons/SmallBlueRoundButton_Regular.png"),
+                SpriteEntry(TinySwordsSpriteId.UiSmallRedButton, "UI Elements/UI Elements/Buttons/SmallRedRoundButton_Regular.png"),
+                SpriteEntry(TinySwordsSpriteId.UiPaper, "UI Elements/UI Elements/Papers/RegularPaper.png"),
+                SpriteEntry(TinySwordsSpriteId.UiAvatar, "UI Elements/UI Elements/Human Avatars/Avatars_01.png")
             };
         }
 
@@ -543,7 +613,7 @@ namespace Crownfall.Editor
         private static void EnsureGeneratedFolders()
         {
             EnsureFolder(TinySwordsPaths.GeneratedRoot);
-            foreach (string child in new[] { "Animations", "Animators", "Catalog", "Prefabs", "Scenes" })
+            foreach (string child in new[] { "Animations", "Animators", "Resources", "Prefabs", "Scenes" })
             {
                 EnsureFolder(TinySwordsPaths.GeneratedAssetPath(child));
             }
@@ -607,12 +677,21 @@ namespace Crownfall.Editor
                 }
             }
 
-            foreach ((TinySwordsFaction faction, TinySwordsUnitKind kind) in new[]
+            foreach ((TinySwordsFaction faction, TinySwordsUnitKind kind) in
+                     from faction in new[]
                      {
-                         (TinySwordsFaction.Red, TinySwordsUnitKind.Warrior),
-                         (TinySwordsFaction.Blue, TinySwordsUnitKind.Archer),
-                         (TinySwordsFaction.Blue, TinySwordsUnitKind.Lancer)
-                     })
+                         TinySwordsFaction.Red,
+                         TinySwordsFaction.Purple,
+                         TinySwordsFaction.Black
+                     }
+                     from kind in new[]
+                     {
+                         TinySwordsUnitKind.Warrior,
+                         TinySwordsUnitKind.Archer,
+                         TinySwordsUnitKind.Lancer,
+                         TinySwordsUnitKind.Monk
+                     }
+                     select (faction, kind))
             {
                 if (!catalog.TryGetUnit(faction, kind, out _))
                 {
@@ -628,9 +707,12 @@ namespace Crownfall.Editor
                 }
             }
 
-            if (catalog.Particles.Count == 0 || catalog.Particles[0].Prefab == null || catalog.Particles[0].Clip == null)
+            foreach (TinySwordsParticleId id in Enum.GetValues(typeof(TinySwordsParticleId)))
             {
-                report.AddError("Catalog lacks the Fire particle showcase entry.");
+                if (!catalog.TryGetParticle(id, out _))
+                {
+                    report.AddError($"Catalog lacks particle {id}.");
+                }
             }
         }
 
