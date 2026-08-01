@@ -34,4 +34,5 @@ Current milestone: first itch.io WebGL release on `codex/webgl-release`.
 - WebGL Build Support: installed for the required Unity 6000.4.0f1 editor.
 - WebGL: 5 files, 28,727,600 extracted bytes; Gzip with decompression fallback and data caching. The ZIP is 28,188,997 bytes with `index.html` at its root.
 - Local HTTP/browser: all five final files returned HTTP 200. The automated release-candidate browser smoke loaded title, started a run, reached results, returned to title, and displayed controls; one harness pointer-lock denial and low-severity Unity audio/optional-upscaler warnings remain for manual uploaded-build review. The final rebuild additionally enables Unity's persistent-data autosynchronization and passed structural/HTTP validation.
+- Browser limitation: Unity documents that Safari cannot use IndexedDB from an iframe, so PlayerPrefs save persistence on an itch.io-embedded Safari player is not guaranteed. Chrome, Edge, and Firefox are the preferred save-capable desktop targets.
 - Safety: no generated or Tiny Swords artwork is tracked; Builds, Releases, Logs, Library, Temp, Generated, and local third-party content remain ignored.
