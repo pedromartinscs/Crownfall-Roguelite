@@ -1,24 +1,26 @@
 # Crownfall playtest report
 
-## Automated coverage
+## Automated acceptance
 
-- Baseline installer suite: 15 existing Edit Mode tests preserved.
-- Gameplay Edit Mode suite: deterministic run plans and arenas, connectivity/repair/spawns, damage/invulnerability, guard direction/break, dash window, upgrade validity/ranks, save round trip/recovery, enemy decisions, encounter completion, and public assembly boundaries.
-- Play Mode smoke suite: title bootstrap, seeded run creation, encounter completion, paused upgrade selection/resume, stable defeat/results/title return, and a complete deterministic nine-node run through the victory state and persisted completion statistic.
+- Edit Mode: 38/38 passed after the final lifecycle implementation.
+- Play Mode: 5/5 passed: title/audio library, seeded wave-one start, pause/resume, defeat/title return, and natural five-wave victory.
+- The natural run takes about 6.4 seconds with injected test delays and uses production spawn accounting, lethal `CombatHit`, enemy death/removal, four boon selections, and boss death. It does not call `ForceComplete` or mutate `EncounterTracker`.
+- Tiny Swords: 410 local PNGs configured; 98 generated assets plus manifest/catalog validation succeeded after adding sheep ambience.
+- Audio: 3 music and 11 imported event clips passed exact-path mapping and importer validation.
 
-## Standalone QA
+## Player-observable pass
 
-The Windows x64 executable was launched locally at 1920x1080. Title-screen QA found that Tiny Swords' large button source is a segmented presentation asset rather than a directly stretchable rectangle; runtime buttons were changed to restrained authored-color panels while keeping catalog UI art for the crest and presentation elements.
-
-The rebuilt player was launched directly into deterministic seed `12345`. The arena, HUD, Blue Warrior, Red formation, water, blocking trees, resources, Y sorting, and sharp point-filtered sprites rendered correctly. This pass exposed use of an edge terrain cell as the repeated ground sprite; the catalog was corrected to select the seamless interior tile, with deterministic tint/flip variation added to reduce repetition. Opening enemy damage and first-wave count were reduced after an idle-player timing check showed an overly abrupt initial defeat.
+- All five waves are non-empty and display `WAVE X / 5` plus hostile count.
+- Wave 3 contains two Lancers and clears through the same lifecycle as every normal wave.
+- A paused three-choice boon follows waves 1-4; no route-choice state is entered.
+- Idle/run animation requests no longer restart each frame; one-shots replay explicitly.
+- The arena has clustered blockers, readable central lanes, no cyan square water obstacles, and harmless non-colliding sheep.
+- Menu, gauntlet, and boss music select by state. Attack, impact, block, dash, bow, heal, damage, death, wave-start, wave-clear, and victory events use imported clips.
+- Boss death cleans reinforcement/projectile leftovers and reaches `THE CROWN ENDURES` with fresh run, same-seed replay, title, and GitHub actions.
 
 ## Balance targets
 
-- Opening elimination: three enemies in wave one and four in wave two.
-- Survival: roughly 62-76 seconds depending on node.
-- Boss: 620 base health scaled by final difficulty, two phases, limited reinforcement groups.
-- Expected complete run: approximately 15-25 minutes for a player familiar with the controls.
-
-## Remaining playtest focus
-
-No release-blocking fault is currently known. Desirable future polish includes longer human gamepad sessions across multiple controller models, more bespoke arena edge composition, and additional procedural ambience. These do not block the portfolio demo's complete run path.
+- Expected human run: approximately 7-10 minutes.
+- Wave counts: 3, 4, 5, 6, and one two-phase boss with limited reinforcement groups.
+- Between-wave recovery: 12% maximum health.
+- Final manual focus: extended gamepad play on additional controller models and subjective audio mix checks on varied speaker/headphone setups. These are low-severity polish items, not known functional blockers.

@@ -2,40 +2,52 @@
 
 ## D-001 - Logical catalog boundary
 
-Runtime code uses typed faction, unit, animation, sprite, particle, and UI identifiers. A generated `TinySwordsCatalog` resolves those identifiers to Unity objects. No versioned scene or prefab references ignored Tiny Swords GUIDs.
+Runtime code uses typed faction, unit, animation, sprite, ambient, particle, and UI identifiers. A generated `TinySwordsCatalog` resolves them to Unity objects. No versioned scene or prefab references ignored Tiny Swords GUIDs.
 
 ## D-002 - Disposable generated output
 
-All generated clips, controllers, prefabs, definitions, catalog data, manifests, and the showcase scene live under `Assets/Crownfall/Generated/`. Reinstalling deletes and recreates this subtree. Source import settings may update ignored local `.meta` files.
+All Tiny Swords-derived clips, controllers, prefabs, scenes, catalogs, and manifests live under ignored `Assets/Crownfall/Generated/`. Reinstalling deletes and recreates the subtree.
 
 ## D-003 - Stable full-canvas animation slices
 
-Animation sheets are sliced on the authored canvas grid (192, 320, 128, 64, or family-specific tree canvas), not by trimming nontransparent pixels. This preserves a consistent pivot and prevents animation jitter. Frame names are deterministic.
+Animation sheets use authored canvases rather than trimmed pixels, preserving pivots and preventing jitter.
 
-## D-004 - Deterministic paths, not GUIDs
+## D-004 - Deterministic paths, not source GUIDs
 
-The installer discovers sources only from normalized project-relative paths beneath `Assets/ThirdParty/PixelFrog/TinySwords`. It never persists source GUID values in versioned code or documents.
+The installer discovers normalized paths beneath `Assets/ThirdParty/PixelFrog/TinySwords` and never persists ignored source GUIDs in versioned content.
 
 ## D-005 - Rebuild is repair
 
-`Install or Repair` validates sources, configures importers, then atomically rebuilds the generated subtree. This idempotency model removes stale output and makes validation clearer than incremental mutation.
+`Install or Repair` validates sources, configures importers, and atomically recreates disposable output.
 
-## D-006 - Showcase scope
+## D-006 - Runtime-built presentation
 
-The showcase validates representative units, terrain, props/resources, one building, particles, and UI. It is generated tooling, not a game scene, and may be removed without affecting compilation.
+The versioned bootstrap scene contains only `GameBootstrap`. Runtime code composes the arena, actors, audio service, and UI.
 
-## D-007 - Runtime-built game presentation
+## D-007 - Explicit deterministic streams
 
-The versioned bootstrap scene contains only `GameBootstrap`. Arenas, actors, and UI are composed at runtime from Crownfall code and the typed generated catalog, preserving a reviewable public scene without local artwork GUIDs.
+Arena layout, wave variations, elite choice, enemy timing salts, and boon offers derive from explicit seeds. Camera shake, audio pitch, and ambient sheep timing are cosmetic.
 
-## D-008 - Explicit deterministic streams
+## D-008 - Grid navigation without a package
 
-Run structure, arena generation, encounter composition, reward offers, and enemy timing salts derive from explicit seeds. Visual camera shake is intentionally nondeterministic because it does not affect gameplay state or reproducibility.
+Flood fill validates connectivity while reusable breadth-first buffers route enemies around blocked cells.
 
-## D-009 - Grid navigation without a package
+## D-009 - One arena and one five-wave state machine
 
-Arena connectivity and enemy navigation share the same compact cell model. Flood fill validates reachability, while reusable breadth-first buffers produce local next-step directions. This avoids an external navigation dependency and guarantees every authored spawn is reachable.
+The portfolio release uses `GauntletPlan` and one arena. Every planned spawn is reserved before delayed creation. Pending, living, spawning, inter-wave, boss, and completion states prevent empty-wave races and duplicate transitions without arbitrary waits.
 
-## D-010 - Procedural audio and code-authored UI motion
+## D-010 - State-aware animation requests
 
-All release sound effects are synthesized deterministically at runtime. UI fades use unscaled time and Unity UI directly. This keeps the repository free of external audio and tweening packages.
+Looping Idle and Run start only on logical state changes. Replayable attacks and specials intentionally restart. This removes per-frame `Animator.Play` resets while preserving combat responsiveness.
+
+## D-011 - Owned imported audio with fallback
+
+Tracked Crownfall WAV assets are allowed direct versioned GUID references through `CrownfallAudioLibrary`; the Tiny Swords restriction does not apply to project-owned audio. `CrownfallAudioService` uses imported mappings first and deterministic procedural clips as safe fallbacks.
+
+## D-012 - No fake internal water
+
+The final gauntlet generates no internal Water cells and never renders the raw water-background sprite as a square pond. Clustered blockers preserve deterministic connectivity and combat readability.
+
+## D-013 - Ambient sequences require inspection
+
+Sheep Idle and Grass were visually inspected and are generated as non-colliding loops. Tree1 was confirmed as wind/idle, but combat trees remain static for clarity; damage or harvesting sequences are never used as idle.

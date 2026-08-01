@@ -1,9 +1,9 @@
-# Crownfall release plan
+# Crownfall delivery plan
 
-1. Preserve and extend the validated Tiny Swords logical catalog for gameplay-only resources.
-2. Deliver the public bootstrap, input, Blue Warrior combat, state flow, title/HUD/pause/results UI, save data, and procedural audio.
-3. Implement deterministic connected arenas, navigation, four enemy archetypes, group coordination, three encounters, elite routes, and nine-node run planning.
-4. Add eighteen upgrades, route rewards, the two-phase Usurper, victory/defeat, gamepad navigation, pooled effects, and developer tools.
-5. Maintain installer coverage and add gameplay Edit Mode and Play Mode regression suites.
-6. Produce and launch the Windows player, visually inspect title/gameplay, balance the opening, and complete delete/reinstall and missing-pack safety validation.
-7. Record the final validation evidence and local commits without pushing.
+1. Preserve the deterministic Tiny Swords installer and public/local asset boundary.
+2. Deliver responsive player combat, distinct enemy roles, upgrades, save data, and runtime-built UI.
+3. Produce one deterministic connected arena and a reliable five-wave lifecycle with explicit pending-spawn accounting.
+4. Integrate tracked Crownfall-owned menu/gauntlet/boss music and mapped SFX with validated import settings and procedural fallback.
+5. Finish the Usurper victory path, automated natural-run coverage, portable validation, and Windows x64 portfolio build.
+
+The finished scope is a 7-10 minute five-wave portfolio demo, not a multi-region campaign or full commercial game.

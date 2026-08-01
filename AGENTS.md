@@ -35,6 +35,7 @@ PowerShell examples (from repository root):
 $unity = 'C:\Program Files\Unity\Hub\Editor\6000.4.0f1\Editor\Unity.exe'
 & $unity -batchmode -nographics -quit -projectPath (Get-Location) -logFile Logs/crownfall-compile.log
 & $unity -batchmode -nographics -projectPath (Get-Location) -executeMethod Crownfall.Editor.TinySwordsBatch.InstallAndValidate -logFile Logs/tiny-swords-install.log
+& $unity -batchmode -nographics -projectPath (Get-Location) -executeMethod Crownfall.Editor.CrownfallAudioSetup.ConfigureAndValidateBatch -logFile Logs/audio-configure.log
 & $unity -batchmode -nographics -projectPath (Get-Location) -runTests -testPlatform EditMode -testResults Logs/editmode-results.xml -logFile Logs/editmode-tests.log
 & $unity -batchmode -nographics -projectPath (Get-Location) -runTests -testPlatform PlayMode -testResults Logs/playmode-results.xml -logFile Logs/playmode-tests.log
 & $unity -batchmode -nographics -projectPath (Get-Location) -executeMethod Crownfall.Editor.Build.CrownfallBuildBatch.BuildWindows -logFile Logs/windows-build.log
