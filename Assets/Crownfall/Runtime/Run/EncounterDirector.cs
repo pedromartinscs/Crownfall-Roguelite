@@ -202,7 +202,7 @@ namespace Crownfall
             UpdateStatusText();
             if (Boss != null)
             {
-                Bootstrap.UI.UpdateBoss(Boss.HealthRatio, Boss.BossPhase);
+                Bootstrap.UI.UpdateBoss(Boss.HealthRatio, Boss.BossPhase, Boss.Health, Boss.MaxHealth);
             }
             if (tracker.IsComplete && !completing)
             {
@@ -295,6 +295,10 @@ namespace Crownfall
                 Debug.LogError($"Crownfall handled a failed {planned.Archetype} creation in wave {CurrentWave}.");
             }
             tracker.ResolveSpawn(spawned);
+            if (CurrentWave == GauntletPlan.WaveCount && !tracker.FinalBossActive)
+            {
+                CommitBossVictoryIfReady();
+            }
         }
 
         private IEnumerator PresentInterWave()

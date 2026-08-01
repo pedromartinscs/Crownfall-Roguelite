@@ -478,6 +478,14 @@ namespace Crownfall.Tests
             Assert.That(typeof(GameBootstrap).Assembly.GetReferencedAssemblies().Any(value => value.Name == "Crownfall.Editor"), Is.False);
         }
 
+        [Test]
+        public void BossHealthFormatting_ProducesClampedCurrentAndMaximumValues()
+        {
+            Assert.That(CrownfallUI.FormatBossHealth(602.2f, 620f), Is.EqualTo("603 / 620"));
+            Assert.That(CrownfallUI.FormatBossHealth(-4f, 0f), Is.EqualTo("0 / 1"));
+            Assert.That(CrownfallUI.FormatBossHealth(900f, 818.4f), Is.EqualTo("819 / 819"));
+        }
+
         private static ArenaRuntime CreateArenaRuntime(int seed)
         {
             RunNode node = RunPlan.Create(seed).Steps[0].Primary;

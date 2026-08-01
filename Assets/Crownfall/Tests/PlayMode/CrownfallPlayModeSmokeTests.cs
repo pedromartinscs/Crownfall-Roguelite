@@ -230,6 +230,97 @@ namespace Crownfall.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlayerMelee_ProductionOverlapDecreasesUsurperHealth()
+        {
+            yield return StartWaveOneAndSpawnUsurper(61001);
+            EnemyController boss = GameBootstrap.Instance.CurrentEncounter.Enemies.Last(value => value.IsBoss);
+            PlayerController player = GameBootstrap.Instance.Player;
+            PreparePlayerAttackOverlap(player, boss);
+            float healthBefore = boss.Health;
+            float ratioBefore = boss.HealthRatio;
+
+            player.StartCoroutine(InvokePrivateRoutine(player, "AttackCombo"));
+            yield return new WaitForSeconds(0.75f);
+
+            Assert.That(boss.Health, Is.LessThan(healthBefore), "The production melee overlap did not reach EnemyController.ReceiveHit.");
+            Assert.That(boss.HealthRatio, Is.LessThan(ratioBefore));
+        }
+
+        [UnityTest]
+        public IEnumerator CrownBurst_ProductionOverlapDecreasesUsurperHealth()
+        {
+            yield return StartWaveOneAndSpawnUsurper(61002);
+            EnemyController boss = GameBootstrap.Instance.CurrentEncounter.Enemies.Last(value => value.IsBoss);
+            PlayerController player = GameBootstrap.Instance.Player;
+            PreparePlayerAttackOverlap(player, boss);
+            float healthBefore = boss.Health;
+
+            player.StartCoroutine(InvokePrivateRoutine(player, "Special"));
+            yield return new WaitForSeconds(0.75f);
+
+            Assert.That(boss.Health, Is.LessThan(healthBefore), "The production Crown Burst overlap did not damage the Usurper.");
+        }
+
+        [UnityTest]
+        public IEnumerator BossHealthRatioAndHudFill_DecreaseTogether()
+        {
+            EnemyController boss = null;
+            yield return AdvanceNaturallyToBoss(61003, value => boss = value);
+            PlayerController player = GameBootstrap.Instance.Player;
+            PreparePlayerAttackOverlap(player, boss);
+            float ratioBefore = boss.HealthRatio;
+
+            player.StartCoroutine(InvokePrivateRoutine(player, "AttackCombo"));
+            yield return new WaitForSeconds(0.75f);
+            yield return null;
+
+            Assert.That(boss.HealthRatio, Is.LessThan(ratioBefore));
+            Assert.That(GameBootstrap.Instance.UI.BossFillAmount, Is.EqualTo(boss.HealthRatio).Within(0.001f));
+            Assert.That(GameBootstrap.Instance.UI.BossHealthLabel,
+                Is.EqualTo(CrownfallUI.FormatBossHealth(boss.Health, boss.MaxHealth)));
+        }
+
+        [UnityTest]
+        public IEnumerator UsurperPhaseTwo_InvulnerabilityExpiresAndBossRemainsDamageable()
+        {
+            yield return StartWaveOneAndSpawnUsurper(61004);
+            EnemyController boss = GameBootstrap.Instance.CurrentEncounter.Enemies.Last(value => value.IsBoss);
+            PlayerController player = GameBootstrap.Instance.Player;
+            DamageResolution transitionHit = boss.ReceiveHit(
+                new CombatHit(boss.MaxHealth * 0.51f, 0f, player.Position, true));
+            Assert.That(transitionHit.Outcome, Is.EqualTo(DamageOutcome.Damaged));
+            Assert.That(boss.BossPhase, Is.EqualTo(2));
+
+            DamageResolution protectedHit = boss.ReceiveHit(new CombatHit(10f, 0f, player.Position, true));
+            Assert.That(protectedHit.Outcome, Is.EqualTo(DamageOutcome.Ignored));
+            yield return new WaitForSeconds(1.35f);
+
+            PreparePlayerAttackOverlap(player, boss);
+            float healthBefore = boss.Health;
+            player.StartCoroutine(InvokePrivateRoutine(player, "Special"));
+            yield return new WaitForSeconds(0.75f);
+            Assert.That(boss.Health, Is.LessThan(healthBefore), "The Usurper stayed invulnerable after phase two began.");
+        }
+
+        [UnityTest]
+        public IEnumerator UsurperDeath_WithPendingReinforcements_ReachesVictoryAndCleansHostiles()
+        {
+            EnemyController boss = null;
+            yield return AdvanceNaturallyToBoss(61005, value => boss = value);
+            int completedBefore = GameBootstrap.Instance.SaveData.runsCompleted;
+            GameBootstrap.Instance.CurrentEncounter.SpawnBossReinforcements();
+            boss.ReceiveHit(new CombatHit(100000f, 0f, GameBootstrap.Instance.Player.Position, true));
+
+            yield return WaitUntil(() => GameBootstrap.Instance.State == GameState.Results, 6f,
+                "Boss death with pending reinforcements did not reach results.");
+            Assert.That(GameBootstrap.Instance.UI.ActiveScreenName, Is.EqualTo("Victory"));
+            Assert.That(GameBootstrap.Instance.SaveData.runsCompleted, Is.EqualTo(completedBefore + 1));
+            Assert.That(GameBootstrap.Instance.CurrentEncounter.CompletionCommitted, Is.True);
+            Assert.That(GameBootstrap.Instance.CurrentEncounter.Enemies, Is.Empty);
+            Assert.That(UnityEngine.Object.FindObjectsByType<Projectile>(), Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator NaturalFiveWaveRun_ReachesVictoryWithoutForceComplete()
         {
             int completedBefore = GameBootstrap.Instance.SaveData.runsCompleted;
@@ -296,6 +387,49 @@ namespace Crownfall.Tests
             MethodInfo method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null, methodName);
             return (IEnumerator)method.Invoke(target, arguments);
+        }
+
+        private static IEnumerator StartWaveOneAndSpawnUsurper(int seed)
+        {
+            GameBootstrap.Instance.StartNewRun(seed);
+            GameBootstrap.Instance.Player.SetInvulnerable(30f);
+            yield return WaitUntil(() => ReadyToDefeatWave(1), 4f, "Wave 1 did not spawn.");
+            int countBefore = GameBootstrap.Instance.CurrentEncounter.Enemies.Count;
+            GameBootstrap.Instance.DebugSpawnEnemy(EnemyArchetype.Usurper);
+            yield return WaitUntil(() => GameBootstrap.Instance.CurrentEncounter.Enemies.Count > countBefore, 2f,
+                "Usurper was not created.");
+        }
+
+        private static IEnumerator AdvanceNaturallyToBoss(int seed, Action<EnemyController> captureBoss)
+        {
+            GameBootstrap.Instance.StartNewRun(seed);
+            GameBootstrap.Instance.Player.SetInvulnerable(90f);
+            for (int wave = 1; wave < GauntletPlan.WaveCount; wave++)
+            {
+                yield return WaitUntil(() => ReadyToDefeatWave(wave), 5f, $"Wave {wave} did not spawn.");
+                foreach (EnemyController target in GameBootstrap.Instance.CurrentEncounter.Enemies.Where(value => value != null).ToArray())
+                {
+                    target.ReceiveHit(new CombatHit(100000f, 0f, GameBootstrap.Instance.Player.Position, true));
+                }
+                yield return WaitUntil(() => GameBootstrap.Instance.State == GameState.UpgradeSelection, 5f,
+                    $"Wave {wave} did not present its boon.");
+                GameBootstrap.Instance.SelectUpgrade(GameBootstrap.Instance.CurrentUpgradeOffers[0].Id);
+            }
+            yield return WaitUntil(() => ReadyToDefeatWave(GauntletPlan.WaveCount) &&
+                                          GameBootstrap.Instance.CurrentEncounter.Boss != null,
+                5f, "The production Usurper wave did not spawn.");
+            captureBoss(GameBootstrap.Instance.CurrentEncounter.Boss);
+        }
+
+        private static void PreparePlayerAttackOverlap(PlayerController player, EnemyController boss)
+        {
+            boss.StopAllCoroutines();
+            SetPrivateField(boss, "acting", true);
+            Vector2 playerPosition = GameBootstrap.Instance.CurrentArena.PlayerSpawn;
+            player.GetComponent<Rigidbody2D>().position = playerPosition;
+            boss.GetComponent<Rigidbody2D>().position = playerPosition + Vector2.right;
+            SetPrivateField(player, "aim", Vector2.right);
+            Physics2D.SyncTransforms();
         }
 
         private static void InvokePrivate(object target, string methodName, params object[] arguments)

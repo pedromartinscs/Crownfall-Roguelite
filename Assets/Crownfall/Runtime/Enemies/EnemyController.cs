@@ -33,6 +33,8 @@ namespace Crownfall
         public bool Elite { get; private set; }
         public bool IsAlive => combatant != null && combatant.IsAlive;
         public Vector2 Position => transform.position;
+        public float Health => combatant?.Health ?? 0f;
+        public float MaxHealth => combatant?.MaxHealth ?? 1f;
         public float HealthRatio => combatant == null ? 0f : combatant.Health / combatant.MaxHealth;
         public bool IsBoss => Archetype == EnemyArchetype.Usurper;
         public int BossPhase => phaseTwo ? 2 : 1;

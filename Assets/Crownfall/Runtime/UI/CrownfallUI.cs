@@ -35,10 +35,13 @@ namespace Crownfall
         private GameObject bossGroup;
         private Image bossFill;
         private Text bossName;
+        private Text bossHealthText;
         private GameObject toast;
         private Text toastText;
 
         public string ActiveScreenName { get; private set; } = string.Empty;
+        public float BossFillAmount => bossFill != null ? bossFill.fillAmount : 0f;
+        public string BossHealthLabel => bossHealthText != null ? bossHealthText.text : string.Empty;
 
         public void Initialize(GameBootstrap owner, TinySwordsCatalog tinySwordsCatalog, CrownfallSaveData data)
         {
@@ -205,13 +208,22 @@ namespace Crownfall
         {
             bossGroup.SetActive(true);
             bossName.text = name;
+            bossHealthText.text = string.Empty;
             bossFill.fillAmount = 1f;
         }
 
-        public void UpdateBoss(float ratio, int phase)
+        public void UpdateBoss(float ratio, int phase, float currentHealth, float maximumHealth)
         {
             bossFill.fillAmount = Mathf.Clamp01(ratio);
             bossName.text = $"THE USURPER    PHASE {Mathf.Clamp(phase, 1, 2)}";
+            bossHealthText.text = FormatBossHealth(currentHealth, maximumHealth);
+        }
+
+        public static string FormatBossHealth(float currentHealth, float maximumHealth)
+        {
+            int maximum = Mathf.Max(1, Mathf.CeilToInt(maximumHealth));
+            int current = Mathf.Clamp(Mathf.CeilToInt(currentHealth), 0, maximum);
+            return $"{current} / {maximum}";
         }
 
         public void HideBoss() => bossGroup.SetActive(false);
@@ -361,12 +373,13 @@ namespace Crownfall
             seedText = CreateTextAt(hudScreen.transform, string.Empty, 18, new Color(1f, 1f, 1f, 0.65f), new Vector2(-35f, -28f), new Vector2(420f, 32f), new Vector2(1f, 1f), TextAnchor.MiddleRight);
             hintText = CreateTextAt(hudScreen.transform, string.Empty, 19, Paper, new Vector2(0f, 42f), new Vector2(1450f, 42f), new Vector2(0.5f, 0f));
 
-            bossGroup = CreateContainer(hudScreen.transform, "Boss Health", new Vector2(900f, 80f));
+            bossGroup = CreateContainer(hudScreen.transform, "Boss Health", new Vector2(900f, 104f));
             RectTransform bossRect = bossGroup.GetComponent<RectTransform>();
             bossRect.anchorMin = bossRect.anchorMax = new Vector2(0.5f, 1f);
             bossRect.anchoredPosition = new Vector2(0f, -125f);
-            bossName = CreateTextAt(bossGroup.transform, "THE USURPER", 24, Gold, new Vector2(0f, 18f), new Vector2(700f, 34f));
-            bossFill = CreateSimpleFill(bossGroup.transform, new Vector2(0f, -18f), new Vector2(760f, 24f), new Color(0.64f, 0.06f, 0.08f));
+            bossName = CreateTextAt(bossGroup.transform, "THE USURPER", 24, Gold, new Vector2(0f, 28f), new Vector2(700f, 34f));
+            bossFill = CreateSimpleFill(bossGroup.transform, new Vector2(0f, -4f), new Vector2(760f, 24f), new Color(0.64f, 0.06f, 0.08f));
+            bossHealthText = CreateTextAt(bossGroup.transform, string.Empty, 18, Color.white, new Vector2(0f, -30f), new Vector2(320f, 28f));
             bossGroup.SetActive(false);
 
             toast = CreateContainer(hudScreen.transform, "Toast", new Vector2(760f, 90f));
