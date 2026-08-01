@@ -21,7 +21,7 @@ Current milestone: playable Windows portfolio demo release candidate on `codex/c
 - Exact editor: Unity `6000.4.0f1` (`8cf496087c8f`).
 - Compile: exit `0`, with no C# compiler warning or error.
 - Edit Mode: 31/31 passed, 0 failed, 0 skipped.
-- Play Mode: 5/5 passed before regeneration and 5/5 passed again after regeneration.
+- Play Mode: 6/6 passed, including a deterministic nine-node run through victory; the original 5/5 smoke set also passed again immediately after regeneration.
 - Installer: configured 410 source PNGs, generated 94 resources plus the manifest, and validation passed.
 - Delete/reinstall: 95 non-metadata generated paths recreated with zero path differences; Unity exit `0`.
 - Missing-pack simulation: public compile exit `0`; installer exit `1` with 43 actionable missing-source errors; local source restored and installer validation passed.

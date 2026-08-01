@@ -93,5 +93,44 @@ namespace Crownfall.Tests
             yield return null;
             Assert.That(GameBootstrap.Instance.State, Is.EqualTo(GameState.Title));
         }
+
+        [UnityTest]
+        public IEnumerator FullRun_CanClearAllNineNodesAndReachVictory()
+        {
+            int completedBefore = GameBootstrap.Instance.SaveData.runsCompleted;
+            GameBootstrap.Instance.StartNewRun(24680);
+            for (int node = 0; node < 9; node++)
+            {
+                yield return null;
+                Assert.That(GameBootstrap.Instance.State, Is.EqualTo(GameState.Gameplay), $"Node {node + 1} did not enter gameplay.");
+                GameBootstrap.Instance.DebugCompleteEncounter();
+                yield return new WaitForSecondsRealtime(1.7f);
+                if (node == 8)
+                {
+                    break;
+                }
+                if (GameBootstrap.Instance.State == GameState.UpgradeSelection)
+                {
+                    UpgradeDefinition available = null;
+                    foreach (UpgradeDefinition definition in UpgradeCatalog.All)
+                    {
+                        if (GameBootstrap.Instance.PlayerBuild.GetRank(definition.Id) < definition.MaximumRank)
+                        {
+                            available = definition;
+                            break;
+                        }
+                    }
+                    Assert.That(available, Is.Not.Null);
+                    GameBootstrap.Instance.SelectUpgrade(available.Id);
+                    yield return null;
+                }
+                Assert.That(GameBootstrap.Instance.State, Is.EqualTo(GameState.RouteChoice), $"Node {node + 1} did not reach route choice.");
+                GameBootstrap.Instance.BeginSelectedNode(0);
+            }
+            yield return null;
+            Assert.That(GameBootstrap.Instance.State, Is.EqualTo(GameState.Results));
+            Assert.That(GameBootstrap.Instance.UI.ActiveScreenName, Is.EqualTo("Victory"));
+            Assert.That(GameBootstrap.Instance.SaveData.runsCompleted, Is.EqualTo(completedBefore + 1));
+        }
     }
 }

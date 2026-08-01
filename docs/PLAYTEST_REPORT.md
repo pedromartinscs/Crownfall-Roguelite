@@ -4,7 +4,7 @@
 
 - Baseline installer suite: 15 existing Edit Mode tests preserved.
 - Gameplay Edit Mode suite: deterministic run plans and arenas, connectivity/repair/spawns, damage/invulnerability, guard direction/break, dash window, upgrade validity/ranks, save round trip/recovery, enemy decisions, encounter completion, and public assembly boundaries.
-- Play Mode smoke suite: title bootstrap, seeded run creation, encounter completion, paused upgrade selection/resume, and stable defeat/results/title return.
+- Play Mode smoke suite: title bootstrap, seeded run creation, encounter completion, paused upgrade selection/resume, stable defeat/results/title return, and a complete deterministic nine-node run through the victory state and persisted completion statistic.
 
 ## Standalone QA
 
