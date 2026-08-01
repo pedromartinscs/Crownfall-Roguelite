@@ -290,7 +290,7 @@ namespace Crownfall
 
         private void PerformArcDamage(float damage, float radius, float arc, float knockback)
         {
-            int count = Physics2D.OverlapCircleNonAlloc(transform.position, radius, hitBuffer);
+            int count = Physics2D.OverlapCircle(transform.position, radius, ContactFilter2D.noFilter, hitBuffer);
             bool impacted = false;
             for (int index = 0; index < count; index++)
             {

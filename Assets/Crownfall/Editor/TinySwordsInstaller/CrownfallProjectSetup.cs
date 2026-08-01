@@ -14,6 +14,12 @@ namespace Crownfall.Editor
         [MenuItem("Tools/Crownfall/Build/Prepare Bootstrap Scene", priority = 1900)]
         public static void EnsureBootstrapScene()
         {
+            if (File.Exists(BootstrapScenePath))
+            {
+                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(BootstrapScenePath, true) };
+                Debug.Log("Crownfall bootstrap scene is ready at " + BootstrapScenePath);
+                return;
+            }
             string directory = Path.GetDirectoryName(BootstrapScenePath)?.Replace('\\', '/');
             if (!string.IsNullOrEmpty(directory) && !AssetDatabase.IsValidFolder(directory))
             {

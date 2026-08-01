@@ -19,6 +19,7 @@ namespace Crownfall
         private bool completing;
         private bool disposed;
         private int bossReinforcementGroups;
+        private int enemySequence;
 
         public GameBootstrap Bootstrap { get; private set; }
         public RunNode Node { get; private set; }
@@ -60,6 +61,23 @@ namespace Crownfall
         {
             attackSlots.Remove(enemy);
         }
+
+        public void RegisterDevelopmentEnemy(EnemyController enemy)
+        {
+            if (enemy == null || disposed)
+            {
+                return;
+            }
+            enemies.Add(enemy);
+            tracker.EnemySpawned();
+        }
+
+        public Vector2 NavigationDirection(Vector2 from, Vector2 destination)
+        {
+            return arena != null ? arena.NavigationDirection(from, destination) : (destination - from).normalized;
+        }
+
+        public int NextEnemySequence() => enemySequence++;
 
         public void NotifyEnemyRemoved(EnemyController enemy)
         {
@@ -247,7 +265,7 @@ namespace Crownfall
             }
             tracker.WaveStarted();
             waveIndex++;
-            int count = Mathf.Clamp(3 + Node.Step / 2 + waveIndex + (Node.Elite ? 1 : 0), 3, 8);
+            int count = Mathf.Clamp(2 + Node.Step / 2 + waveIndex + (Node.Elite ? 1 : 0), 3, 8);
             for (int index = 0; index < count; index++)
             {
                 EnemyArchetype archetype = SelectArchetype(index, waveIndex);

@@ -467,7 +467,7 @@ namespace Crownfall.Editor
         {
             return new[]
             {
-                SpriteEntry(TinySwordsSpriteId.TerrainGrass, "Terrain/Tileset/Tilemap_color1.png"),
+                SpriteEntry(TinySwordsSpriteId.TerrainGrass, "Terrain/Tileset/Tilemap_color1.png", 10),
                 SpriteEntry(TinySwordsSpriteId.DecorationRock, "Terrain/Decorations/Rocks/Rock1.png"),
                 SpriteEntry(TinySwordsSpriteId.ResourceGold, "Terrain/Resources/Gold/Gold Resource/Gold_Resource.png"),
                 SpriteEntry(TinySwordsSpriteId.ResourceTool, "Terrain/Resources/Tools/Tool_01.png"),
@@ -475,11 +475,11 @@ namespace Crownfall.Editor
                 SpriteEntry(TinySwordsSpriteId.UiBlueButton, "UI Elements/UI Elements/Buttons/BigBlueButton_Regular.png"),
                 SpriteEntry(TinySwordsSpriteId.UiIcon, "UI Elements/UI Elements/Icons/Icon_01.png"),
                 SpriteEntry(TinySwordsSpriteId.UiBar, "UI Elements/UI Elements/Bars/BigBar_Base.png"),
-                SpriteEntry(TinySwordsSpriteId.TerrainMeadow, "Terrain/Tileset/Tilemap_color2.png"),
-                SpriteEntry(TinySwordsSpriteId.TerrainRiver, "Terrain/Tileset/Tilemap_color3.png"),
-                SpriteEntry(TinySwordsSpriteId.TerrainKeep, "Terrain/Tileset/Tilemap_color5.png"),
+                SpriteEntry(TinySwordsSpriteId.TerrainMeadow, "Terrain/Tileset/Tilemap_color2.png", 10),
+                SpriteEntry(TinySwordsSpriteId.TerrainRiver, "Terrain/Tileset/Tilemap_color3.png", 10),
+                SpriteEntry(TinySwordsSpriteId.TerrainKeep, "Terrain/Tileset/Tilemap_color5.png", 10),
                 SpriteEntry(TinySwordsSpriteId.Water, "Terrain/Tileset/Water Background color.png"),
-                SpriteEntry(TinySwordsSpriteId.Shadow, "Terrain/Tileset/Shadow.png"),
+                SpriteEntry(TinySwordsSpriteId.Shadow, "Terrain/Tileset/Shadow.png", 4),
                 SpriteEntry(TinySwordsSpriteId.DecorationBush, "Terrain/Decorations/Bushes/Bushe1.png"),
                 SpriteEntry(TinySwordsSpriteId.DecorationTree, "Terrain/Resources/Wood/Trees/Tree1.png"),
                 SpriteEntry(TinySwordsSpriteId.ResourceWood, "Terrain/Resources/Wood/Wood Resource/Wood Resource.png"),
@@ -498,9 +498,9 @@ namespace Crownfall.Editor
             };
         }
 
-        private static TinySwordsSpriteEntry SpriteEntry(TinySwordsSpriteId id, string relativePath)
+        private static TinySwordsSpriteEntry SpriteEntry(TinySwordsSpriteId id, string relativePath, int spriteIndex = 0)
         {
-            Sprite sprite = LoadSprites(TinySwordsPaths.SourceAssetPath(relativePath)).FirstOrDefault();
+            Sprite sprite = LoadSprites(TinySwordsPaths.SourceAssetPath(relativePath)).ElementAtOrDefault(spriteIndex);
             if (sprite == null)
             {
                 throw new InvalidOperationException($"No sprite was imported for '{relativePath}'.");

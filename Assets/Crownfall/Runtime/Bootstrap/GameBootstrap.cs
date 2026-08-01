@@ -106,7 +106,15 @@ namespace Crownfall
                 UI.ShowSetupError();
                 return;
             }
-            ReturnToTitle();
+            if (TryGetCommandLineSeed(out int seed))
+            {
+                Debug.Log("Crownfall standalone QA seed: " + seed);
+                StartNewRun(seed);
+            }
+            else
+            {
+                ReturnToTitle();
+            }
         }
 
         private void Update()
@@ -358,6 +366,7 @@ namespace Crownfall
 
         public void DebugCompleteEncounter() => encounter?.ForceComplete();
         public void DebugGrantExperience(float amount) => Player?.AddExperience(amount);
+        public void DebugInvulnerability(float seconds) => Player?.SetInvulnerable(seconds);
 
         public void DebugSpawnEnemy(EnemyArchetype archetype)
         {
@@ -375,7 +384,7 @@ namespace Crownfall
             EnemyController enemy = EnemyController.Create(this, encounter, Catalog, archetype, faction, false, position, currentNode.Difficulty);
             if (enemy != null)
             {
-                // Development spawns are intentionally not encounter-counted.
+                encounter.RegisterDevelopmentEnemy(enemy);
                 UI.Toast("SPAWNED " + archetype.ToString().ToUpperInvariant(), 1f);
             }
             yield break;
@@ -494,7 +503,7 @@ namespace Crownfall
             if (Keyboard.current.f2Key.wasPressedThisFrame) DebugCompleteEncounter();
             if (Keyboard.current.f3Key.wasPressedThisFrame)
             {
-                Player?.SetInvulnerable(30f);
+                DebugInvulnerability(30f);
                 UI.Toast("INVULNERABLE FOR 30 SECONDS");
             }
             if (Keyboard.current.digit1Key.wasPressedThisFrame) DebugSpawnEnemy(EnemyArchetype.Warrior);
@@ -508,6 +517,21 @@ namespace Crownfall
             DateTime now = DateTime.UtcNow;
             int time = now.Hour * 3600 + now.Minute * 60 + now.Second;
             return unchecked((now.Year * 10000000) + (now.DayOfYear * 10000) + time);
+        }
+
+        private static bool TryGetCommandLineSeed(out int seed)
+        {
+            string[] arguments = Environment.GetCommandLineArgs();
+            for (int index = 0; index < arguments.Length - 1; index++)
+            {
+                if (string.Equals(arguments[index], "-crownfall-seed", StringComparison.OrdinalIgnoreCase) &&
+                    int.TryParse(arguments[index + 1], out seed))
+                {
+                    return true;
+                }
+            }
+            seed = 0;
+            return false;
         }
 
         private static bool PausePressed()

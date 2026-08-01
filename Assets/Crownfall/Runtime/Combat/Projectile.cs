@@ -1,9 +1,11 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace Crownfall
 {
     public sealed class Projectile : MonoBehaviour
     {
+        private static readonly Stack<Projectile> Pool = new Stack<Projectile>();
         private readonly RaycastHit2D[] hitBuffer = new RaycastHit2D[12];
         private GameBootstrap bootstrap;
         private TinySwordsFaction faction;
@@ -12,6 +14,7 @@ namespace Crownfall
         private float damage;
         private float expiresAt;
         private bool playerOwned;
+        private bool activeProjectile;
 
         public static Projectile Create(
             GameBootstrap owner,
@@ -34,14 +37,21 @@ namespace Crownfall
             {
                 return null;
             }
-            var gameObject = new GameObject(faction + " Arrow", typeof(SpriteRenderer));
-            gameObject.transform.position = position;
-            gameObject.transform.right = direction;
+            Projectile projectile = null;
+            while (Pool.Count > 0 && projectile == null) projectile = Pool.Pop();
+            if (projectile == null)
+            {
+                var pooledObject = new GameObject("Pooled Arrow", typeof(SpriteRenderer));
+                projectile = pooledObject.AddComponent<Projectile>();
+            }
+            GameObject gameObject = projectile.gameObject;
+            gameObject.SetActive(true);
+            gameObject.name = faction + " Arrow";
+            gameObject.transform.SetPositionAndRotation(position, Quaternion.FromToRotation(Vector3.right, direction));
             SpriteRenderer renderer = gameObject.GetComponent<SpriteRenderer>();
             renderer.sprite = sprite;
             renderer.sortingOrder = 720;
             gameObject.transform.localScale = Vector3.one * 0.62f;
-            Projectile projectile = gameObject.AddComponent<Projectile>();
             projectile.bootstrap = owner;
             projectile.faction = faction;
             projectile.direction = direction.normalized;
@@ -49,6 +59,7 @@ namespace Crownfall
             projectile.damage = damage;
             projectile.playerOwned = playerOwned;
             projectile.expiresAt = Time.time + 4f;
+            projectile.activeProjectile = true;
             return projectile;
         }
 
@@ -56,11 +67,11 @@ namespace Crownfall
         {
             if (Time.time >= expiresAt || bootstrap == null || bootstrap.State == GameState.Results)
             {
-                Destroy(gameObject);
+                Recycle();
                 return;
             }
             float distance = speed * Time.deltaTime;
-            int count = Physics2D.CircleCastNonAlloc(transform.position, 0.12f, direction, hitBuffer, distance);
+            int count = Physics2D.CircleCast(transform.position, 0.12f, direction, ContactFilter2D.noFilter, hitBuffer, distance);
             for (int index = 0; index < count; index++)
             {
                 Collider2D collider = hitBuffer[index].collider;
@@ -91,7 +102,18 @@ namespace Crownfall
         private void Impact()
         {
             CrownfallEffects.SpawnParticle(bootstrap.Catalog, TinySwordsParticleId.Dust, transform.position, Color.white, 0.4f, 0.4f);
-            Destroy(gameObject);
+            Recycle();
+        }
+
+        private void Recycle()
+        {
+            if (!activeProjectile)
+            {
+                return;
+            }
+            activeProjectile = false;
+            gameObject.SetActive(false);
+            Pool.Push(this);
         }
     }
 }

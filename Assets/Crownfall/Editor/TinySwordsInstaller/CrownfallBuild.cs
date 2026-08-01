@@ -38,26 +38,42 @@ namespace Crownfall.Editor.Build
             }
             CrownfallProjectSetup.EnsureBootstrapScene();
             Directory.CreateDirectory(OutputDirectory);
-            PlayerSettings.productName = "Crownfall";
-            PlayerSettings.companyName = "Crownfall Portfolio";
-            PlayerSettings.defaultScreenWidth = 1920;
-            PlayerSettings.defaultScreenHeight = 1080;
-            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
-            var options = new BuildPlayerOptions
+            string previousProduct = PlayerSettings.productName;
+            string previousCompany = PlayerSettings.companyName;
+            int previousWidth = PlayerSettings.defaultScreenWidth;
+            int previousHeight = PlayerSettings.defaultScreenHeight;
+            FullScreenMode previousMode = PlayerSettings.fullScreenMode;
+            try
             {
-                scenes = new[] { CrownfallProjectSetup.BootstrapScenePath },
-                locationPathName = ExecutablePath,
-                target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.None
-            };
-            BuildReport report = BuildPipeline.BuildPlayer(options);
-            if (report.summary.result != BuildResult.Succeeded)
-            {
-                throw new InvalidOperationException("Crownfall Windows build failed: " + report.summary.result);
+                PlayerSettings.productName = "Crownfall";
+                PlayerSettings.companyName = "Crownfall Portfolio";
+                PlayerSettings.defaultScreenWidth = 1920;
+                PlayerSettings.defaultScreenHeight = 1080;
+                PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+                var options = new BuildPlayerOptions
+                {
+                    scenes = new[] { CrownfallProjectSetup.BootstrapScenePath },
+                    locationPathName = ExecutablePath,
+                    target = BuildTarget.StandaloneWindows64,
+                    options = BuildOptions.None
+                };
+                BuildReport report = BuildPipeline.BuildPlayer(options);
+                if (report.summary.result != BuildResult.Succeeded)
+                {
+                    throw new InvalidOperationException("Crownfall Windows build failed: " + report.summary.result);
+                }
+                Debug.Log($"Crownfall Windows build succeeded: {ExecutablePath} ({report.summary.totalSize} bytes). " +
+                          "Release-critical tests are intentionally run in separate Unity test invocations by scripts/build-windows.ps1 before this build step.");
+                return report;
             }
-            Debug.Log($"Crownfall Windows build succeeded: {ExecutablePath} ({report.summary.totalSize} bytes). " +
-                      "Release-critical tests are intentionally run in separate Unity test invocations by scripts/build-windows.ps1 before this build step.");
-            return report;
+            finally
+            {
+                PlayerSettings.productName = previousProduct;
+                PlayerSettings.companyName = previousCompany;
+                PlayerSettings.defaultScreenWidth = previousWidth;
+                PlayerSettings.defaultScreenHeight = previousHeight;
+                PlayerSettings.fullScreenMode = previousMode;
+            }
         }
     }
 

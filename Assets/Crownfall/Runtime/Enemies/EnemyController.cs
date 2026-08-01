@@ -25,6 +25,7 @@ namespace Crownfall
         private bool dying;
         private bool phaseTwo;
         private int bossPattern;
+        private int spawnSequence;
 
         public EnemyArchetype Archetype { get; private set; }
         public TinySwordsFaction Faction { get; private set; }
@@ -147,6 +148,7 @@ namespace Crownfall
             Faction = faction;
             Elite = elite;
             player = owner.Player;
+            spawnSequence = director.NextEnemySequence();
             float baseHealth = archetype switch
             {
                 EnemyArchetype.Warrior => 70f,
@@ -237,13 +239,14 @@ namespace Crownfall
             switch (decision)
             {
                 case EnemyDecision.Pursue:
-                    desiredMovement = toPlayer.normalized;
+                    desiredMovement = director.NavigationDirection(Position, player.Position);
                     break;
                 case EnemyDecision.Retreat:
                     desiredMovement = (-toPlayer + PerpendicularOffset()).normalized;
                     break;
                 case EnemyDecision.Reposition:
-                    desiredMovement = (PerpendicularOffset() + (toPlayer.normalized * (distance > 5f ? 0.45f : -0.2f))).normalized;
+                    Vector2 repositionTarget = Position + (PerpendicularOffset() * 2.2f) + (toPlayer.normalized * (distance > 5f ? 1.2f : -0.8f));
+                    desiredMovement = director.NavigationDirection(Position, repositionTarget);
                     break;
                 case EnemyDecision.Guard:
                     guardingUntil = Time.time + 0.75f;
@@ -285,7 +288,7 @@ namespace Crownfall
             yield return new WaitForSeconds(0.48f);
             if (player != null && player.IsAlive && Vector2.Distance(Position, player.Position) <= 1.7f)
             {
-                player.ReceiveHit(new CombatHit(16f * director.Difficulty, 3.1f, Position));
+                player.ReceiveHit(new CombatHit(12f * director.Difficulty, 3.1f, Position));
             }
             attackReadyAt = Time.time + (Elite ? 1.05f : 1.35f);
             yield return new WaitForSeconds(0.28f);
@@ -302,7 +305,7 @@ namespace Crownfall
             yield return new WaitForSeconds(0.68f);
             if (player != null && HasLineOfSight(player.Position))
             {
-                Projectile.Create(bootstrap, catalog, Faction, Position + (direction * 0.5f), direction, 9f, 13f * director.Difficulty, false);
+                Projectile.Create(bootstrap, catalog, Faction, Position + (direction * 0.5f), direction, 9f, 10f * director.Difficulty, false);
                 if (Elite)
                 {
                     yield return new WaitForSeconds(0.18f);
@@ -333,7 +336,7 @@ namespace Crownfall
                 body.MovePosition(body.position + (direction * (Elite ? 10.5f : 9f) * Time.fixedDeltaTime));
                 if (!hit && Vector2.Distance(Position, player.Position) < 0.82f)
                 {
-                    player.ReceiveHit(new CombatHit(25f * director.Difficulty, 5.5f, Position));
+                    player.ReceiveHit(new CombatHit(22f * director.Difficulty, 5.5f, Position));
                     hit = true;
                 }
                 yield return new WaitForFixedUpdate();
@@ -519,13 +522,13 @@ namespace Crownfall
         private Vector2 PerpendicularOffset()
         {
             Vector2 toPlayer = (player.Position - Position).normalized;
-            float sign = (GetInstanceID() & 1) == 0 ? 1f : -1f;
+            float sign = (spawnSequence & 1) == 0 ? 1f : -1f;
             return new Vector2(-toPlayer.y, toPlayer.x) * sign;
         }
 
         private float RandomizedDelay(float minimum, float maximum)
         {
-            var random = new DeterministicRandom(DeterministicRandom.DeriveSeed(director.Node.EncounterSeed, GetInstanceID()));
+            var random = new DeterministicRandom(DeterministicRandom.DeriveSeed(director.Node.EncounterSeed, spawnSequence));
             return random.Range(minimum, maximum);
         }
 

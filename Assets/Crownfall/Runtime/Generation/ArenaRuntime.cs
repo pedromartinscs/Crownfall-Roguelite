@@ -10,7 +10,11 @@ namespace Crownfall
 
     public sealed class ArenaRuntime : MonoBehaviour
     {
+        private static readonly Vector2Int[] CardinalDirections = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
         private readonly List<GameObject> decorations = new List<GameObject>();
+        private readonly Queue<Vector2Int> navigationQueue = new Queue<Vector2Int>(384);
+        private int[] navigationPrevious;
+        private bool[] navigationVisited;
         private Vector2 origin;
 
         public ArenaDefinition Definition { get; private set; }
@@ -72,9 +76,64 @@ namespace Crownfall
             return PlayerSpawn;
         }
 
+        public Vector2 NavigationDirection(Vector2 from, Vector2 destination)
+        {
+            Vector2Int start = WorldToCell(from);
+            Vector2Int goal = WorldToCell(FindNearbyWalkable(destination));
+            if (!Definition.IsWalkable(start))
+            {
+                start = WorldToCell(FindNearbyWalkable(from));
+            }
+            if (start == goal)
+            {
+                return (destination - from).normalized;
+            }
+
+            Array.Fill(navigationPrevious, -1);
+            Array.Clear(navigationVisited, 0, navigationVisited.Length);
+            navigationQueue.Clear();
+            navigationQueue.Enqueue(start);
+            navigationVisited[(start.y * Definition.Width) + start.x] = true;
+            bool found = false;
+            while (navigationQueue.Count > 0 && !found)
+            {
+                Vector2Int current = navigationQueue.Dequeue();
+                foreach (Vector2Int direction in CardinalDirections)
+                {
+                    Vector2Int next = current + direction;
+                    if (!Definition.IsWalkable(next)) continue;
+                    int nextIndex = (next.y * Definition.Width) + next.x;
+                    if (navigationVisited[nextIndex]) continue;
+                    navigationVisited[nextIndex] = true;
+                    navigationPrevious[nextIndex] = (current.y * Definition.Width) + current.x;
+                    if (next == goal)
+                    {
+                        found = true;
+                        break;
+                    }
+                    navigationQueue.Enqueue(next);
+                }
+            }
+            if (!found)
+            {
+                return Vector2.zero;
+            }
+
+            int startIndex = (start.y * Definition.Width) + start.x;
+            int cursor = (goal.y * Definition.Width) + goal.x;
+            while (navigationPrevious[cursor] >= 0 && navigationPrevious[cursor] != startIndex)
+            {
+                cursor = navigationPrevious[cursor];
+            }
+            Vector2Int nextCell = new Vector2Int(cursor % Definition.Width, cursor / Definition.Width);
+            return (CellToWorld(nextCell) - from).normalized;
+        }
+
         private void Build(TinySwordsCatalog catalog, ArenaDefinition definition, RunNode node)
         {
             Definition = definition;
+            navigationPrevious = new int[definition.Width * definition.Height];
+            navigationVisited = new bool[definition.Width * definition.Height];
             origin = new Vector2(-(definition.Width - 1) * 0.5f, -(definition.Height - 1) * 0.5f);
             WorldBounds = new Bounds(Vector3.zero, new Vector3(definition.Width, definition.Height, 1f));
             Sprite floor = SpriteForRegion(catalog, node.Region);
@@ -94,7 +153,12 @@ namespace Crownfall
                 for (int x = 0; x < definition.Width; x++)
                 {
                     Vector2 position = CellToWorld(new Vector2Int(x, y));
-                    CreateSprite("Ground", floor, position, groundRoot, -1000, ColorForRegion(node.Region));
+                    Color groundTint = ColorForRegion(node.Region) * random.Range(0.94f, 1.04f);
+                    groundTint.a = 1f;
+                    GameObject ground = CreateSprite("Ground", floor, position, groundRoot, -1000, groundTint);
+                    SpriteRenderer groundRenderer = ground.GetComponent<SpriteRenderer>();
+                    groundRenderer.flipX = random.Chance(0.5f);
+                    groundRenderer.flipY = random.Chance(0.5f);
                     ArenaCellType cell = definition.GetCell(x, y);
                     if (cell == ArenaCellType.Floor)
                     {
@@ -124,7 +188,9 @@ namespace Crownfall
         private Vector2Int WorldToCell(Vector2 position)
         {
             Vector2 local = position - origin;
-            return new Vector2Int(Mathf.RoundToInt(local.x), Mathf.RoundToInt(local.y));
+            return new Vector2Int(
+                Mathf.Clamp(Mathf.RoundToInt(local.x), 0, Definition.Width - 1),
+                Mathf.Clamp(Mathf.RoundToInt(local.y), 0, Definition.Height - 1));
         }
 
         private static Sprite SpriteForRegion(TinySwordsCatalog catalog, CrownfallRegion region)

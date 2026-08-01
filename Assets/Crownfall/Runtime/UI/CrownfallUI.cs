@@ -391,6 +391,25 @@ namespace Crownfall
             panel.SetActive(true);
             ActiveScreenName = panel.name;
             EnsureEventSystem().SetSelectedGameObject(selected);
+            StartCoroutine(FadeIn(panel.GetComponent<CanvasGroup>()));
+        }
+
+        private System.Collections.IEnumerator FadeIn(CanvasGroup group)
+        {
+            if (group == null)
+            {
+                yield break;
+            }
+            group.alpha = 0f;
+            float elapsed = 0f;
+            const float duration = 0.16f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                group.alpha = Mathf.SmoothStep(0f, 1f, elapsed / duration);
+                yield return null;
+            }
+            group.alpha = 1f;
         }
 
         private void HideAll()
@@ -470,10 +489,12 @@ namespace Crownfall
             element.preferredHeight = size?.y ?? 72f;
             element.preferredWidth = size?.x ?? 390f;
             Image image = gameObject.GetComponent<Image>();
-            Sprite sprite = GetSprite(highlighted ? TinySwordsSpriteId.UiBlueButton : TinySwordsSpriteId.UiRedButton);
-            image.sprite = sprite;
-            image.color = sprite == null ? (highlighted ? Blue : new Color(0.22f, 0.24f, 0.28f)) : Color.white;
+            image.sprite = null;
+            image.color = highlighted ? Blue : new Color(0.35f, 0.12f, 0.13f, 1f);
             image.type = Image.Type.Simple;
+            Outline outline = gameObject.AddComponent<Outline>();
+            outline.effectColor = highlighted ? new Color(0.42f, 0.72f, 0.96f, 0.8f) : new Color(0.88f, 0.42f, 0.3f, 0.7f);
+            outline.effectDistance = new Vector2(2f, -2f);
             Button button = gameObject.GetComponent<Button>();
             ColorBlock colors = button.colors;
             colors.normalColor = Color.white;
