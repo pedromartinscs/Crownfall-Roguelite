@@ -535,7 +535,8 @@ namespace Crownfall.Tests
         {
             Assert.That(CrownfallBuild.WebGLOutputDirectory, Is.EqualTo("Builds/WebGL/Crownfall"));
             Assert.That(CrownfallBuild.WebGLIndexPath, Is.EqualTo("Builds/WebGL/Crownfall/index.html"));
-            Assert.That(CrownfallWebGLRelease.PackagePath, Is.EqualTo("Releases/Crownfall-WebGL-v0.1.0.zip"));
+            Assert.That(CrownfallWebGLRelease.PackagePath,
+                Is.EqualTo("Releases/Crownfall-WebGL-v0.1.1-uncompressed.zip"));
         }
 
         [Test]
@@ -543,17 +544,20 @@ namespace Crownfall.Tests
         {
             GraphicsDeviceType[] windowsBefore = PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64);
             string productBefore = PlayerSettings.productName;
+            bool threadsBefore = PlayerSettings.WebGL.threadsSupport;
             using (CrownfallBuild.ApplyWebGLPlayerSettings())
             {
                 Assert.That(PlayerSettings.productName, Is.EqualTo("Crownfall"));
                 Assert.That(PlayerSettings.defaultWebScreenWidth, Is.EqualTo(960));
                 Assert.That(PlayerSettings.defaultWebScreenHeight, Is.EqualTo(540));
-                Assert.That(PlayerSettings.WebGL.compressionFormat, Is.EqualTo(WebGLCompressionFormat.Gzip));
-                Assert.That(PlayerSettings.WebGL.decompressionFallback, Is.True);
+                Assert.That(PlayerSettings.WebGL.threadsSupport, Is.False);
+                Assert.That(PlayerSettings.WebGL.compressionFormat, Is.EqualTo(WebGLCompressionFormat.Disabled));
+                Assert.That(PlayerSettings.WebGL.decompressionFallback, Is.False);
                 Assert.That(PlayerSettings.WebGL.dataCaching, Is.True);
                 Assert.That(PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64), Is.EqualTo(windowsBefore));
             }
             Assert.That(PlayerSettings.productName, Is.EqualTo(productBefore));
+            Assert.That(PlayerSettings.WebGL.threadsSupport, Is.EqualTo(threadsBefore));
             Assert.That(PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64), Is.EqualTo(windowsBefore));
         }
 

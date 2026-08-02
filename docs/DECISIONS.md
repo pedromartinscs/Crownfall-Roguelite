@@ -75,3 +75,7 @@ WebGL uses Unity 6's current WebGL rendering path, Gzip with decompression fallb
 ## D-019 - Boss readability without balance changes
 
 Production-path tests prove melee, Crown Burst, health ratio, phase transition, post-transition damage, cleanup, and victory. The existing health and damage values remain unchanged. Current/max HP text supplements the red fill because a small valid hit against the wave-scaled health pool can be difficult to perceive.
+
+## D-020 - Isolate itch.io compression compatibility
+
+Inspection of the prior Gzip artifact proved it was already single-threaded: the project setting was false, the generated loader declared no WebAssembly thread support, and the WASM validated with thread features disabled. The v0.1.1 compatibility candidate therefore keeps `PlayerSettings.WebGL.threadsSupport` explicitly false and changes only compression to Disabled with decompression fallback off. Data caching, exception support, audio overrides, template behavior, persistence, rendering, memory settings, gameplay, and Windows settings remain unchanged.

@@ -10,7 +10,7 @@ namespace Crownfall.Editor.Build
     public static class CrownfallWebGLRelease
     {
         public const string ReleaseDirectory = "Releases";
-        public const string PackageFileName = "Crownfall-WebGL-v0.1.0.zip";
+        public const string PackageFileName = "Crownfall-WebGL-v0.1.1-uncompressed.zip";
         public const string PackagePath = ReleaseDirectory + "/" + PackageFileName;
 
         private static readonly Regex LocalReferencePattern = new Regex(

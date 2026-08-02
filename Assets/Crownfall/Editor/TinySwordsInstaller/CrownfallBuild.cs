@@ -108,7 +108,7 @@ namespace Crownfall.Editor.Build
                     throw new InvalidOperationException("Crownfall WebGL build did not create " + WebGLIndexPath + ".");
                 }
                 Debug.Log($"Crownfall WebGL build succeeded: {WebGLIndexPath} ({report.summary.totalSize} bytes). " +
-                          "Compression=Gzip, DecompressionFallback=true, DataCaching=true.");
+                          "Threads=false, Compression=Disabled, DecompressionFallback=false, DataCaching=true.");
                 return report;
             }
         }
@@ -121,8 +121,9 @@ namespace Crownfall.Editor.Build
             PlayerSettings.defaultWebScreenWidth = 960;
             PlayerSettings.defaultWebScreenHeight = 540;
             PlayerSettings.WebGL.template = WebGLTemplate;
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
-            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.threadsSupport = false;
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.decompressionFallback = false;
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.FullWithStacktrace;
             return scope;
@@ -152,6 +153,7 @@ namespace Crownfall.Editor.Build
             private readonly int width = PlayerSettings.defaultWebScreenWidth;
             private readonly int height = PlayerSettings.defaultWebScreenHeight;
             private readonly string template = PlayerSettings.WebGL.template;
+            private readonly bool threadsSupport = PlayerSettings.WebGL.threadsSupport;
             private readonly WebGLCompressionFormat compression = PlayerSettings.WebGL.compressionFormat;
             private readonly bool decompressionFallback = PlayerSettings.WebGL.decompressionFallback;
             private readonly bool dataCaching = PlayerSettings.WebGL.dataCaching;
@@ -170,6 +172,7 @@ namespace Crownfall.Editor.Build
                 PlayerSettings.defaultWebScreenWidth = width;
                 PlayerSettings.defaultWebScreenHeight = height;
                 PlayerSettings.WebGL.template = template;
+                PlayerSettings.WebGL.threadsSupport = threadsSupport;
                 PlayerSettings.WebGL.compressionFormat = compression;
                 PlayerSettings.WebGL.decompressionFallback = decompressionFallback;
                 PlayerSettings.WebGL.dataCaching = dataCaching;

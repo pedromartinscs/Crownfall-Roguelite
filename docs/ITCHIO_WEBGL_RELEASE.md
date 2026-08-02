@@ -17,18 +17,18 @@ The full build script compiles, installs/validates Tiny Swords, runs Edit and Pl
 The packaging script checks every build reference in `index.html`, itch.io's normal extracted-file/size/path limits, and the ZIP root before reporting sizes. Without `-SkipBuild` it produces a fresh build first. Its ignored output is:
 
 ```text
-Releases/Crownfall-WebGL-v0.1.0.zip
+Releases/Crownfall-WebGL-v0.1.1-uncompressed.zip
 ├── index.html
 └── Build/
-    ├── Crownfall.data.unityweb
-    ├── Crownfall.framework.js.unityweb
+    ├── Crownfall.data
+    ├── Crownfall.framework.js
     ├── Crownfall.loader.js
-    └── Crownfall.wasm.unityweb
+    └── Crownfall.wasm
 ```
 
 `index.html` must be at the ZIP root. `TemplateData/` is also valid when produced by a future template, but the current self-contained template does not need it. Never test by double-clicking `index.html`; use the local HTTP server. Its default address is `http://127.0.0.1:8080/`, and another non-privileged port can be selected with `-Port 8123`.
 
-The validated v0.1.0 artifact contains 5 files totaling 28,727,600 extracted bytes; its ZIP is 28,188,997 bytes. The largest files are `Crownfall.wasm.unityweb` (16,991,947 bytes), `Crownfall.data.unityweb` (11,586,604 bytes), and `Crownfall.framework.js.unityweb` (97,104 bytes). WebGL music contributes approximately 5.3 MiB before outer build compression.
+The validated v0.1.1 compatibility artifact contains 5 files totaling 125,060,231 extracted bytes; its ZIP is 29,395,997 bytes. The largest files are `Crownfall.wasm` (104,422,557 bytes), `Crownfall.data` (20,059,985 bytes), and `Crownfall.framework.js` (546,655 bytes). WebGL music contributes approximately 5.3 MiB before ZIP compression.
 
 ## Runtime behavior
 
@@ -39,7 +39,7 @@ The validated v0.1.0 artifact contains 5 files totaling 28,727,600 extracted byt
 - Frame rate: 60 FPS target in WebGL; Windows retains 120 FPS.
 - Save: the same version-3 JSON schema and migrations are stored under PlayerPrefs key `com.crownfall-portfolio.crownfall.save.v3`. Storage is browser-profile and itch.io-origin specific, is not shared with Windows, and can be removed by clearing site data or using a temporary/private session.
 - Audio: browser policy can suspend audio until the first click, key, or gamepad interaction. The current selected track resumes after focus returns without creating another music source. Master, Music, and SFX sliders remain independent.
-- Build format: non-development Unity WebGL build, current Unity 6 WebGL rendering path, Gzip compression with decompression fallback, data caching, and full exception stack traces. No service worker or PWA is added.
+- Build format: non-development Unity WebGL build, current Unity 6 WebGL rendering path, WebAssembly threads explicitly disabled, Unity build compression disabled, decompression fallback disabled, data caching enabled, and full exception stack traces. No service worker or PWA is added. This v0.1.1 candidate isolates static-host compression after inspection proved the prior Gzip build was already single-threaded.
 
 Editor tests cover backend-independent save serialization, migration and recovery, platform choices, WebGL settings restoration, output/package validation, and focus-resume source accounting. Only a real browser can prove autoplay policy, browser storage persistence across reloads, pointer/mouse behavior, fullscreen/Escape handling, and a particular gamepad model.
 
@@ -49,13 +49,14 @@ Editor tests cover backend-independent save serialization, migration and recover
 2. Choose **Edit game**.
 3. Change or confirm **Kind of project** supports HTML/browser execution.
 4. Keep the existing Windows ZIP uploaded and marked for **Windows**; do not replace or delete it.
-5. Upload `Releases/Crownfall-WebGL-v0.1.0.zip` as a separate file.
+5. Upload `Releases/Crownfall-WebGL-v0.1.1-uncompressed.zip` as a separate file.
 6. Mark that ZIP as the file that is **played in the browser**.
-7. Choose itch.io's click-to-launch/fullscreen presentation and retain a 16:9 viewport.
-8. Save the update privately or as a draft first.
-9. Play the uploaded browser build from the itch.io page.
-10. Complete the manual checklist below.
-11. Publish the updated page only after the uploaded build passes.
+7. Leave itch.io's **SharedArrayBuffer support** option off for this candidate; it does not require cross-origin isolation or WebAssembly threads.
+8. Choose itch.io's click-to-launch/fullscreen presentation and retain a 16:9 viewport.
+9. Save the update privately or as a draft first.
+10. Play the uploaded browser build from the itch.io page.
+11. Complete the manual checklist below.
+12. Publish the updated page only after the uploaded build passes.
 
 No upload is performed by repository tooling.
 

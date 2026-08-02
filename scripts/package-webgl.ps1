@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = Get-CrownfallProjectRoot
 $buildRoot = [IO.Path]::GetFullPath((Join-Path $root 'Builds/WebGL/Crownfall'))
 $releaseRoot = [IO.Path]::GetFullPath((Join-Path $root 'Releases'))
-$zipPath = [IO.Path]::GetFullPath((Join-Path $releaseRoot 'Crownfall-WebGL-v0.1.0.zip'))
+$zipPath = [IO.Path]::GetFullPath((Join-Path $releaseRoot 'Crownfall-WebGL-v0.1.1-uncompressed.zip'))
 if (-not $SkipBuild) {
     & (Join-Path $PSScriptRoot 'build-webgl.ps1') -SkipValidation
 }

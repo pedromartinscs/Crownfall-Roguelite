@@ -1,12 +1,19 @@
 param(
     [ValidateRange(1024, 65535)]
-    [int]$Port = 8080
+    [int]$Port = 8080,
+    [string]$RootDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Unity.ps1')
 $projectRoot = Get-CrownfallProjectRoot
-$serveRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot 'Builds/WebGL/Crownfall'))
+$serveRoot = if ([string]::IsNullOrWhiteSpace($RootDirectory)) {
+    [IO.Path]::GetFullPath((Join-Path $projectRoot 'Builds/WebGL/Crownfall'))
+} elseif ([IO.Path]::IsPathRooted($RootDirectory)) {
+    [IO.Path]::GetFullPath($RootDirectory)
+} else {
+    [IO.Path]::GetFullPath((Join-Path $projectRoot $RootDirectory))
+}
 if (-not (Test-Path -LiteralPath (Join-Path $serveRoot 'index.html') -PathType Leaf)) {
     throw "WebGL build is missing at $serveRoot. Run scripts/build-webgl.ps1 first."
 }

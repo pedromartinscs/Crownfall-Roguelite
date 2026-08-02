@@ -1,6 +1,6 @@
 # Crownfall status
 
-Current milestone: first itch.io WebGL release on `codex/webgl-release`.
+Current milestone: itch.io WebGL compatibility candidate on `codex/webgl-itch-compatibility`.
 
 - [x] Deterministic Tiny Swords installer and public/local artwork boundary.
 - [x] One connectivity-valid deterministic arena with no internal water cells.
@@ -32,7 +32,8 @@ Current milestone: first itch.io WebGL release on `codex/webgl-release`.
 - Audio contribution: approximately 6 MiB in the build report (2.4 MiB boss, 2.2 MiB gauntlet, 1.3 MiB menu, plus short SFX).
 - Standalone: normal and `-crownfall-seed 12345` launches remained alive and responsive; Player.log reported seed `12345` with zero exception and zero error lines.
 - WebGL Build Support: installed for the required Unity 6000.4.0f1 editor.
-- WebGL: 5 files, 28,727,600 extracted bytes; Gzip with decompression fallback and data caching. The ZIP is 28,188,997 bytes with `index.html` at its root.
-- Local HTTP/browser: all five final files returned HTTP 200. The automated release-candidate browser smoke loaded title, started a run, reached results, returned to title, and displayed controls; one harness pointer-lock denial and low-severity Unity audio/optional-upscaler warnings remain for manual uploaded-build review. The final rebuild additionally enables Unity's persistent-data autosynchronization and passed structural/HTTP validation.
+- Thread diagnosis: the prior Gzip build was already single-threaded (`PlayerSettings.WebGL.threadsSupport` serialized false, loader `hasWasmThreads` false, and the WASM validates without thread features). SharedArrayBuffer and multithreading are therefore eliminated as the cause of its itch.io loading failure.
+- WebGL compatibility candidate: 5 files, 125,060,231 extracted bytes; threads explicitly disabled, compression Disabled, decompression fallback disabled, and data caching retained. The ZIP is 29,395,997 bytes with `index.html` at its root.
+- Local HTTP/browser: all five exact extracted ZIP files returned HTTP 200. The automated release-candidate browser smoke loaded the title in 7.6 seconds and started a run. Six compressed-audio frequency warnings and one optional URP upscaler warning were observed; the automation harness also denied pointer lock, but gameplay still loaded and rendered.
 - Browser limitation: Unity documents that Safari cannot use IndexedDB from an iframe, so PlayerPrefs save persistence on an itch.io-embedded Safari player is not guaranteed. Chrome, Edge, and Firefox are the preferred save-capable desktop targets.
 - Safety: no generated or Tiny Swords artwork is tracked; Builds, Releases, Logs, Library, Temp, Generated, and local third-party content remain ignored.
