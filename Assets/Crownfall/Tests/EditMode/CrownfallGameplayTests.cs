@@ -536,7 +536,7 @@ namespace Crownfall.Tests
             Assert.That(CrownfallBuild.WebGLOutputDirectory, Is.EqualTo("Builds/WebGL/Crownfall"));
             Assert.That(CrownfallBuild.WebGLIndexPath, Is.EqualTo("Builds/WebGL/Crownfall/index.html"));
             Assert.That(CrownfallWebGLRelease.PackagePath,
-                Is.EqualTo("Releases/Crownfall-WebGL-v0.1.1-uncompressed.zip"));
+                Is.EqualTo("Releases/Crownfall-WebGL-v0.1.2-itchfix.zip"));
         }
 
         [Test]
@@ -589,6 +589,7 @@ namespace Crownfall.Tests
                 using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
                 {
                     archive.CreateEntry("Crownfall/index.html");
+                    archive.CreateEntry("Crownfall/Build/Crownfall.loader.js");
                 }
                 Assert.That(CrownfallWebGLRelease.ValidateZipRoot(zipPath),
                     Has.Some.Contains("at its root"));
@@ -596,6 +597,136 @@ namespace Crownfall.Tests
             finally
             {
                 if (File.Exists(zipPath)) File.Delete(zipPath);
+            }
+        }
+
+        [Test]
+        public void WebGLValidation_AcceptsExactPortableBuildPaths()
+        {
+            WithWebGLZip(
+                new[]
+                {
+                    "Build/Crownfall.loader.js",
+                    "Build/Crownfall.framework.js",
+                    "Build/Crownfall.data",
+                    "Build/Crownfall.wasm"
+                },
+                null,
+                errors => Assert.That(errors, Is.Empty));
+        }
+
+        [Test]
+        public void WebGLValidation_RejectsBackslashBuildPath()
+        {
+            WithWebGLZip(
+                new[]
+                {
+                    "Build\\Crownfall.loader.js",
+                    "Build/Crownfall.framework.js",
+                    "Build/Crownfall.data",
+                    "Build/Crownfall.wasm"
+                },
+                null,
+                errors => Assert.That(errors, Has.Some.Contains("separators")));
+        }
+
+        [Test]
+        public void WebGLValidation_RejectsFlattenedBuildPath()
+        {
+            WithWebGLZip(
+                new[]
+                {
+                    "Crownfall.loader.js",
+                    "Build/Crownfall.framework.js",
+                    "Build/Crownfall.data",
+                    "Build/Crownfall.wasm"
+                },
+                null,
+                errors => Assert.That(errors, Has.Some.Contains("location")));
+        }
+
+        [Test]
+        public void WebGLValidation_RejectsCaseMismatch()
+        {
+            WithWebGLZip(
+                new[]
+                {
+                    "build/Crownfall.loader.js",
+                    "Build/Crownfall.framework.js",
+                    "Build/Crownfall.data",
+                    "Build/Crownfall.wasm"
+                },
+                null,
+                errors => Assert.That(errors, Has.Some.Contains("capitalization")));
+        }
+
+        [TestCase("Build/Crownfall.framework.js")]
+        [TestCase("Build/Crownfall.data")]
+        [TestCase("Build/Crownfall.wasm")]
+        public void WebGLValidation_RejectsMissingRequiredBuildArtifact(string missingPath)
+        {
+            string[] entries =
+            {
+                "Build/Crownfall.loader.js",
+                "Build/Crownfall.framework.js",
+                "Build/Crownfall.data",
+                "Build/Crownfall.wasm"
+            };
+            WithWebGLZip(
+                entries.Where(entry => entry != missingPath).ToArray(),
+                null,
+                errors => Assert.That(errors, Has.Some.Contains("Expected archive path '" + missingPath + "'")));
+        }
+
+        [Test]
+        public void WebGLValidation_AcceptsReferencedPosixNestedPath()
+        {
+            WithWebGLZip(
+                new[]
+                {
+                    "Build/Crownfall.loader.js",
+                    "Build/Crownfall.framework.js",
+                    "Build/Crownfall.data",
+                    "Build/Crownfall.wasm",
+                    "TemplateData/nested/site.css"
+                },
+                "<link href=\"TemplateData/nested/site.css\" rel=\"stylesheet\">",
+                errors => Assert.That(errors, Is.Empty));
+        }
+
+        private static void WithWebGLZip(
+            IEnumerable<string> assetEntries,
+            string additionalHtml,
+            Action<IReadOnlyList<string>> assertion)
+        {
+            string zipPath = Path.Combine(Path.GetTempPath(), "crownfall-webgl-" + Guid.NewGuid().ToString("N") + ".zip");
+            try
+            {
+                using (FileStream stream = File.Create(zipPath))
+                using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+                {
+                    ZipArchiveEntry index = archive.CreateEntry("index.html");
+                    using (var writer = new StreamWriter(index.Open()))
+                    {
+                        writer.Write("<script>const buildUrl = \"Build\";" +
+                                     "const loaderUrl = buildUrl + \"/Crownfall.loader.js\";" +
+                                     "const config = { dataUrl: buildUrl + \"/Crownfall.data\", " +
+                                     "frameworkUrl: buildUrl + \"/Crownfall.framework.js\", " +
+                                     "codeUrl: buildUrl + \"/Crownfall.wasm\" };</script>" + additionalHtml);
+                    }
+                    foreach (string entry in assetEntries)
+                    {
+                        archive.CreateEntry(entry);
+                    }
+                }
+                assertion(CrownfallWebGLRelease.ValidateZipRoot(zipPath));
+            }
+            finally
+            {
+                if (File.Exists(zipPath))
+                {
+                    File.Delete(zipPath);
+                }
             }
         }
 
