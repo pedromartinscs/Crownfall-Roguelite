@@ -1,7 +1,8 @@
 param(
     [ValidateRange(1024, 65535)]
     [int]$Port = 8080,
-    [string]$RootDirectory
+    [string]$RootDirectory,
+    [switch]$AllowNestedRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,7 +15,10 @@ $serveRoot = if ([string]::IsNullOrWhiteSpace($RootDirectory)) {
 } else {
     [IO.Path]::GetFullPath((Join-Path $projectRoot $RootDirectory))
 }
-if (-not (Test-Path -LiteralPath (Join-Path $serveRoot 'index.html') -PathType Leaf)) {
+if (-not (Test-Path -LiteralPath $serveRoot -PathType Container)) {
+    throw "WebGL serve root does not exist: $serveRoot"
+}
+if (-not $AllowNestedRoot -and -not (Test-Path -LiteralPath (Join-Path $serveRoot 'index.html') -PathType Leaf)) {
     throw "WebGL build is missing at $serveRoot. Run scripts/build-webgl.ps1 first."
 }
 

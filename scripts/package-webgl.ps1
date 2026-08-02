@@ -4,10 +4,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Unity.ps1')
+. (Join-Path $PSScriptRoot 'ReleaseArchive.ps1')
 $root = Get-CrownfallProjectRoot
 $buildRoot = [IO.Path]::GetFullPath((Join-Path $root 'Builds/WebGL/Crownfall'))
 $releaseRoot = [IO.Path]::GetFullPath((Join-Path $root 'Releases'))
-$zipPath = [IO.Path]::GetFullPath((Join-Path $releaseRoot 'Crownfall-WebGL-v0.1.1-uncompressed.zip'))
+$zipPath = [IO.Path]::GetFullPath((Join-Path $releaseRoot 'Crownfall-WebGL-v0.1.2-itchfix.zip'))
 if (-not $SkipBuild) {
     & (Join-Path $PSScriptRoot 'build-webgl.ps1') -SkipValidation
 }
@@ -39,24 +40,17 @@ if ($extractedBytes -ge 500MB) { throw "WebGL package extracts to $extractedByte
 if ($oversized.Count -gt 0) { throw "WebGL package contains a file larger than 200 MB: $($oversized[0].FullName)" }
 if ($longPaths.Count -gt 0) { throw "WebGL package contains a path longer than 240 characters: $($longPaths[0].FullName)" }
 
-New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null
-if (Test-Path -LiteralPath $zipPath) {
-    Remove-Item -LiteralPath $zipPath -Force
-}
-Compress-Archive -Path (Join-Path $buildRoot '*') -DestinationPath $zipPath -CompressionLevel Optimal
-
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
-try {
-    $rootIndex = $archive.Entries | Where-Object FullName -CEQ 'index.html' | Select-Object -First 1
-    if ($null -eq $rootIndex) { throw 'Packaged ZIP does not contain index.html at its root.' }
-} finally {
-    $archive.Dispose()
+$package = New-CrownfallPortableZip -SourceDirectory $buildRoot -DestinationPath $zipPath
+$validationErrors = @(Test-CrownfallWebGLZip -ZipPath $zipPath -ExtractionParent (Join-Path $root 'Temp/ReleaseArchiveValidation'))
+if ($validationErrors.Count -gt 0) {
+    throw "WebGL ZIP validation failed:`n - $($validationErrors -join "`n - ")"
 }
 
-$zipBytes = (Get-Item -LiteralPath $zipPath).Length
 Write-Host "WebGL ZIP: $zipPath"
-Write-Host "Extracted: $($files.Count) files, $extractedBytes bytes"
-Write-Host "Compressed: $zipBytes bytes"
+Write-Host "Extracted: $($package.FileCount) files, $($package.ExtractedBytes) bytes"
+Write-Host "Compressed: $($package.CompressedBytes) bytes"
+Write-Host 'Validated central-directory entries:'
+$archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
+try { $archive.Entries | ForEach-Object { Write-Host $_.FullName } } finally { $archive.Dispose() }
 Write-Host 'Largest extracted files:'
 $files | Sort-Object Length -Descending | Select-Object -First 10 @{n='RelativePath';e={$_.FullName.Substring($buildRoot.Length + 1)}},Length | Format-Table -AutoSize
